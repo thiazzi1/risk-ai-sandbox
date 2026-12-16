@@ -1,0 +1,64 @@
+{
+  "default": {
+    "map": "sw",
+    "mode": "caps",
+    "bot": "nnbc12"
+  },
+  "models": [
+    {
+      "key": "nnbc12",
+      "name": "Kappa SW11g",
+      "map": "sw",
+      "hdr": "weights/sw-caps.json",
+      "bin": "weights/sw-caps.bin",
+      "c1": true,
+      "openMix": [1, 2, 0, 0],
+      "placeTop": true,
+      "finish": true,
+      "slow": true,
+      "ver": "Kappa SW11g (Capital Conquest, Simple World: SW11g round 20, trained on the game result alone, with stop-part-way rolls; gated at 62.2% / 60.9% vs SW10\u2019s best over 2,000 games each)"
+    },
+    {
+      "key": "nnb3",
+      "name": "Kappa B3",
+      "map": "br",
+      "hdr": "weights/br-caps.json",
+      "bin": "weights/br-caps.bin",
+      "c1": true,
+      "openMix": [1, 2, 0, 0],
+      "placeTop": true,
+      "finish": true,
+      "slow": true,
+      "ver": "Kappa B3 (Capital Conquest, Brazil: Kappa SW11g round 20 moved onto Brazil, 40 rounds of self-play with the full Simple World recipe, then 80 rounds on the game result alone; gated at 68.3% / 68.0% vs transfer over 2,000 games each; stop-part-way rolls)"
+    },
+    {
+      "key": "nnsm8",
+      "name": "Alpha SM8",
+      "map": "sm",
+      "hdr": "weights/sm-dom.json",
+      "bin": "weights/sm-dom.bin",
+      "openMix": [2, 3, 0],
+      "placeTop": true,
+      "finish": true,
+      "slow": true,
+      "ver": "Alpha SM8 (World Domination, Supermax, from Alpha SM6 with a bonus reward of 0.05 a troop at each side\u2019s 2nd turn, round 7 of 10: 52% vs Alpha SM6 over 2,000 games)"
+    },
+    {
+      "key": "nn5",
+      "name": "Alpha SW5",
+      "map": "sw",
+      "hdr": "weights/sw-dom.json",
+      "bin": "weights/sw-dom.bin",
+      "ver": "Alpha SW5 (World Domination, Simple World; Grok self-play from Alpha SW4, blizzard-focused practice, gated round 60: 57.6% vs Alpha SW4 over 4,000 games)"
+    },
+    {
+      "key": "gemmr1",
+      "name": "Zero MR1",
+      "map": "mr",
+      "hdr": "weights/mr-dom.json",
+      "bin": "weights/mr-dom.bin",
+      "int8": true,
+      "ver": "Zero MR1 (World Domination, Mini-Risk; from random weights, Gemini's run R7, round 400, 19,200 games)"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "sw",
+    "name": "Simple World",
+    "file": "maps/sw.json",
+    "heuristics": true
+  },
+  {
+    "id": "mi",
+    "name": "Jules Verne",
+    "file": "maps/mi.json",
+    "heuristics": true
+  },
+  {
+    "id": "sm",
+    "name": "Supermax Prison",
+    "file": "maps/sm.json",
+    "heuristics": true
+  },
+  {
+    "id": "br",
+    "name": "Brazil",
+    "file": "maps/br.json",
+    "heuristics": true
+  },
+  {
+    "id": "ca",
+    "name": "Castle",
+    "file": "maps/ca.json",
+    "heuristics": true
+  },
+  {
+    "id": "mr",
+    "name": "Mini-Risk",
+    "file": "maps/mr.json",
+    "heuristics": false
+  }
+]
