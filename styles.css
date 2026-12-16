@@ -83,7 +83,8 @@ body{overflow:hidden}
 .app{height:100%;display:flex;flex-direction:column}
 .stage{position:relative;flex:1;min-height:0;background:var(--surface);overflow:hidden}
 #map{position:absolute;top:6px;left:6px;width:calc(100% - 12px);height:calc(100% - 12px);touch-action:manipulation}
-.tl{position:absolute;top:8px;left:max(8px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:6px;align-items:flex-start;z-index:3}
+.tl{position:absolute;top:8px;left:max(8px,env(safe-area-inset-left,0px));display:flex;flex-direction:column;gap:6px;align-items:flex-start;z-index:3;pointer-events:none}
+.tl button{pointer-events:auto}
 .iconbtn{min-width:44px;height:44px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 15px var(--display);cursor:pointer}
 .burger{display:inline-flex;flex-direction:column;gap:4px;vertical-align:middle}.burger i{display:block;width:18px;height:2px;background:var(--ink);border-radius:2px}
 .players{position:absolute;top:8px;right:max(8px,env(safe-area-inset-right,0px));flex-direction:column;align-items:flex-end;gap:6px;z-index:2;pointer-events:none}
@@ -117,11 +118,13 @@ body{overflow:hidden}
 .banner{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);font:700 clamp(44px,9vw,96px)/1 var(--display);letter-spacing:.02em;text-align:center;white-space:nowrap;pointer-events:none;z-index:4;background:color-mix(in srgb,var(--surface) 90%,transparent);border:2px solid currentColor;border-radius:18px;padding:14px 32px}
 .banner.win{color:var(--tblue)}.banner.lose{color:var(--tred)}
 /* turn timer: a ribbon in your colour grows along the top of the map; the turn ends when it reaches the right edge */
-.odds{position:absolute;top:8px;left:50%;transform:translateX(-50%);background:var(--surface);border:1px solid var(--gold);border-radius:10px;padding:4px 12px;font:700 20px/1.2 var(--display);text-align:center;z-index:3;pointer-events:none}
-@media (max-width:640px){.odds{top:8px;left:max(112px,calc(env(safe-area-inset-left,0px) + 112px));transform:none;padding:7px 10px}.dock .btn.primary{min-width:0}.dock .btn{padding:8px 11px}}
+.odds{display:inline-flex;align-items:center;justify-content:center;height:38px;box-sizing:border-box;background:var(--surface);border:1px solid var(--gold);border-radius:10px;padding:0 12px;font:700 20px/1 var(--display);font-variant-numeric:tabular-nums;text-align:center;pointer-events:none}
+.odds[hidden]{display:none}
+@media (max-width:640px){.dock .btn.primary{min-width:0}.dock .btn{padding:8px 11px}}
 .ribbon{position:absolute;top:0;left:0;height:7px;width:0;background:var(--tblue);z-index:6;pointer-events:none;border-radius:0 4px 4px 0}
 .tlrow{display:flex;gap:6px;align-items:center}
-.round{display:flex;width:fit-content;margin-top:6px;align-items:center;gap:10px;height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 15px var(--display);font-variant-numeric:tabular-nums}
+.round{display:flex;width:fit-content;align-items:center;justify-content:center;gap:10px;height:38px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 15px var(--display);font-variant-numeric:tabular-nums}
+#roundBox{min-width:94px}
 .round b{font-size:20px;font-weight:700}
 .capcall{border:2px solid var(--gold);color:var(--ink);pointer-events:none;animation:capPulse 1.6s ease-in-out infinite}
 @keyframes capPulse{0%,100%{box-shadow:0 0 0 0 transparent}50%{box-shadow:0 0 0 4px color-mix(in srgb,var(--gold) 35%,transparent)}}
