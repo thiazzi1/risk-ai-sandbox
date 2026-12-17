@@ -30,6 +30,12 @@
     "heuristics": true
   },
   {
+    "id": "fr",
+    "name": "France",
+    "file": "maps/fr.json",
+    "heuristics": true
+  },
+  {
     "id": "mr",
     "name": "Mini-Risk",
     "file": "maps/mr.json",
