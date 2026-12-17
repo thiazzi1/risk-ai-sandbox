@@ -838,13 +838,20 @@ def cmd_encode(args: argparse.Namespace) -> None:
 
     records = [encode(g, log_txt, names_for(g.get("map", "sw"))) for g, log_txt in pairs]
     records.sort(key=lambda r: r.get("ts", ""))
+    used_maps = sorted({r["m"] for r in records if r.get("m") in map_cache})
     out = args.out
     if not args.plain and not out.endswith(".gz"):
         out += ".gz"
-    save_rcl_file(out, records)
+    save_rcl_file(out, records, extra={"maps": {m: map_cache[m] for m in used_maps}})
     raw_bytes = sum(os.path.getsize(p) for p in args.inputs)
     out_bytes = os.path.getsize(out)
     print(f"Encoded {len(records)} games: {raw_bytes:,} B -> {out_bytes:,} B ({raw_bytes / max(1, out_bytes):.2f}x smaller) -> {out}")
+
+
+def _resolve_names(mid: str, hdr: dict[str, Any] | None, maps_dir: str) -> list[str]:
+    if hdr and isinstance(hdr.get("maps"), dict) and mid in hdr["maps"]:
+        return list(hdr["maps"][mid])
+    return load_map_names(mid, maps_dir)
 
 
 def cmd_search(args: argparse.Namespace) -> None:
@@ -871,20 +878,20 @@ def cmd_search(args: argparse.Namespace) -> None:
 
 
 def cmd_decode(args: argparse.Namespace) -> None:
-    _, games = load_rcl_file(args.file)
+    hdr, games = load_rcl_file(args.file)
     g = next((x for x in games if x.get("id") == args.id), None)
     if not g:
         raise SystemExit(f"Game ID not found: {args.id}")
-    names = load_map_names(g["m"], args.maps_dir)
+    names = _resolve_names(g["m"], hdr, args.maps_dir)
     print(decode(g, names))
 
 
 def cmd_replay(args: argparse.Namespace) -> None:
-    _, games = load_rcl_file(args.file)
+    hdr, games = load_rcl_file(args.file)
     g = next((x for x in games if x.get("id") == args.id), None)
     if not g:
         raise SystemExit(f"Game ID not found: {args.id}")
-    names = load_map_names(g["m"], args.maps_dir)
+    names = _resolve_names(g["m"], hdr, args.maps_dir)
     frames = replay(g, names, turns_only=not args.all_steps)
     if args.turn is not None:
         frames = [fr for fr in frames if fr["turn"] == args.turn]
@@ -897,7 +904,7 @@ def cmd_replay(args: argparse.Namespace) -> None:
 
 
 def cmd_positions(args: argparse.Namespace) -> None:
-    _, games = load_rcl_file(args.file)
+    hdr, games = load_rcl_file(args.file)
     map_cache: dict[str, list[str]] = {}
     count = 0
     with open(args.out, "w", encoding="utf-8") as f:
@@ -908,7 +915,7 @@ def cmd_positions(args: argparse.Namespace) -> None:
                 continue
             mid = g["m"]
             if mid not in map_cache:
-                map_cache[mid] = load_map_names(mid, args.maps_dir)
+                map_cache[mid] = _resolve_names(mid, hdr, args.maps_dir)
             for fr in replay(g, map_cache[mid], turns_only=True):
                 row = {
                     "g": g["id"],

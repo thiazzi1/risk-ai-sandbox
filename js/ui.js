@@ -466,16 +466,16 @@ function renderDiary(){const B=$('diaryBody'),vers=[...new Set(diaryGames.map(bo
  $('dALL').onclick=()=>exportRcl(false);
  $('dAllMaps').onclick=()=>exportRcl(true);
  B.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{const g=gs[+b.dataset.copy];copyText(await gameLog(g)||'(log not found)',b,'Copy battle log');});
- B.querySelectorAll('[data-rcl]').forEach(b=>b.onclick=async()=>{const g=gs[+b.dataset.rcl];const rec=await gameRcl(g);copyText(rec?RCL.packFile([rec]):'(log not found)',b,'Copy RCL');});}
-// Export games as gzipped Risk Compact Log (.rcl.jsonl.gz) with Line-1 AI key header; falls back to plain .rcl.jsonl if gzip unsupported.
+ B.querySelectorAll('[data-rcl]').forEach(b=>b.onclick=async()=>{const g=gs[+b.dataset.rcl];const rec=await gameRcl(g);if(!rec){copyText('(log not found)',b,'Copy RCL');return;}const mid=rec.m||'sw';if(mid!=='sw'&&!MAP_LOADED[mid])await ensureMap(mid);copyText(RCL.packFile([rec],{maps:{[mid]:mapNamesFor(mid)}}),b,'Copy RCL');});}
+// Export games as gzipped Risk Compact Log (.rcl.jsonl.gz) with Line-1 AI key + territory names; falls back to plain .rcl.jsonl if gzip unsupported.
 function expSel(){const mp=$('optMap').value,md=$('optMode')?$('optMode').value:'dom';return {mp,md:md==='caps'?'capitals':'domination'};}
 function expLabel(){const {mp,md}=expSel();return 'Export .rcl.gz: '+(MAP_NAMES[mp]||mp)+', '+(md==='capitals'?'Caps':'WD');}
 async function gzipText(txt){if(typeof CompressionStream==='undefined')return null;try{const cs=new CompressionStream('gzip');const w=cs.writable.getWriter();w.write(new TextEncoder().encode(txt));w.close();return await new Response(cs.readable).blob();}catch(e){return null;}}
 async function exportRcl(allMaps){const b=$(allMaps?'dAllMaps':'dALL'),origLabel=allMaps?'Export all (.rcl.gz)':expLabel(),note=$('dSMnote');b.textContent='Packing logs…';
  const {mp,md}=expSel();
  const target=allMaps?diaryGames:diaryGames.filter(x=>x.map===mp&&(x.mode||'domination')===md);
- const recs=[];for(const g of target){const r=await gameRcl(g);if(r)recs.push(r);}
- const extra=allMaps?{scope:'all'}:{map:mp,mode:md==='capitals'?'caps':'dom'};
+ const recs=[],mapsObj={};for(const g of target){const r=await gameRcl(g);if(r){recs.push(r);const mid=r.m||'sw';if(!mapsObj[mid]){if(mid!=='sw'&&!MAP_LOADED[mid])await ensureMap(mid);mapsObj[mid]=mapNamesFor(mid);}}}
+ const extra=Object.assign(allMaps?{scope:'all'}:{map:mp,mode:md==='capitals'?'caps':'dom'},{maps:mapsObj});
  const txt=RCL.packFile(recs,extra);
  const dateStr=new Date().toISOString().slice(0,10);
  const base=allMaps?('risk-logs-all-'+dateStr+'.rcl.jsonl'):('risk-logs-'+mp+'-'+(md==='capitals'?'caps':'wd')+'-'+dateStr+'.rcl.jsonl');

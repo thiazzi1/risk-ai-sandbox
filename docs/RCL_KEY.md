@@ -10,7 +10,7 @@
 ## 1. File Format (`.rcl.jsonl`)
 
 Line-delimited JSON (**1 line per game**):
-- **Line 1 (optional self-describing header):** `{"_rcl":1,"exported":"...","spec":"docs/RCL_KEY.md","key":{...}}`
+- **Line 1 (self-describing header):** `{"_rcl":1,"exported":"...","spec":"docs/RCL_KEY.md","key":{...},"maps":{"sw":["Canada",...],...}}` — includes the full event key **and** the ordered territory name list for every map in the file, so any export is 100% standalone even without the repo.
 - **Lines 2..N (one game per line):** compact JSON object with scannable metadata + `;`-delimited event stream `ev`.
 
 ### Game Record Fields
