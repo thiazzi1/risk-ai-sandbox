@@ -32,6 +32,19 @@
       "ver": "Kappa B3 (Capital Conquest, Brazil: Kappa SW11g round 20 moved onto Brazil, 40 rounds of self-play with the full Simple World recipe, then 80 rounds on the game result alone; gated at 68.3% / 68.0% vs transfer over 2,000 games each; stop-part-way rolls)"
     },
     {
+      "key": "nnca2",
+      "name": "Kappa CA2",
+      "map": "ca",
+      "hdr": "weights/ca-caps.json",
+      "bin": "weights/ca-caps.bin",
+      "c1": true,
+      "openMix": [1, 2, 0, 0],
+      "placeTop": true,
+      "finish": true,
+      "slow": true,
+      "ver": "Kappa CA2 (Capital Conquest, Castle: Kappa B3 r80 moved onto Castle, 90 rounds of stage-1 self-play with shaping rewards, then 40 rounds on the game result alone; gated at 62.7% / 63.2% vs port over 2,000 games each; stop-part-way rolls)"
+    },
+    {
       "key": "nnsm8",
       "name": "Alpha SM8",
       "map": "sm",
