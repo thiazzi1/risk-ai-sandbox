@@ -457,7 +457,7 @@ function renderDiary(){const B=$('diaryBody'),vers=[...new Set(diaryGames.map(bo
  const rows=diaryStats(gs);let T={n:0,w:0,l:0,na:0};h+='<table class="dtable"><thead><tr><th>Map</th><th>Games</th><th>You</th><th>Bot</th><th>N/A</th><th>Your win %</th></tr></thead><tbody>';
  for(const m in rows){const r=rows[m];['n','w','l','na'].forEach(k=>T[k]+=r[k]);h+='<tr><td>'+esc(m)+'</td><td>'+r.n+'</td><td>'+r.w+'</td><td>'+r.l+'</td><td>'+r.na+'</td><td>'+(r.w+r.l?Math.round(100*r.w/(r.w+r.l))+'%':'–')+'</td></tr>';}
  h+='<tr><td><b>All</b></td><td>'+T.n+'</td><td>'+T.w+'</td><td>'+T.l+'</td><td>'+T.na+'</td><td>'+(T.w+T.l?Math.round(100*T.w/(T.w+T.l))+'%':'–')+'</td></tr></tbody></table><p class="muted">Win % counts decided games only; N/A games (closed part-way) are left out.</p>';
- h+='<div class="bar"><button class="btn" id="dALL">'+expLabel()+'</button><button class="btn" id="dAllMaps">Export all (.rcl)</button><button class="btn" id="dSum">Copy summary</button></div><p class="muted" id="dSMnote" hidden></p>';
+ h+='<div class="bar"><button class="btn" id="dALL">'+expLabel()+'</button><button class="btn" id="dAllMaps">Export all (.rcl.gz)</button><button class="btn" id="dSum">Copy summary</button></div><p class="muted" id="dSMnote" hidden></p>';
  h+=gs.length?'<h2>Games</h2>'+gs.map((g,k)=>{const d=new Date(g.started);const rc=g.result==='na'?'res-na':g.result==='win'?'res-win':'res-loss';
   return'<details class="dgame"><summary>'+d.toLocaleDateString(undefined,{day:'numeric',month:'short'})+' '+d.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})+' · '+esc(g.mapName||g.map)+(g.mode==='capitals'?' caps':'')+' · <span class="'+rc+'">'+resLabel(g)+'</span> · '+g.turns+' turns</summary>'
   +'<div class="meta">'+esc(botName(g))+' · '+(g.firstMover==='you'?'you moved first':'bot moved first')+(g.capitals?' · capitals: you '+esc(g.capitals.you)+', bot '+esc(g.capitals.seer):'')+'</div><div class="bar"><button class="btn" data-copy="'+k+'">Copy battle log</button><button class="btn" data-rcl="'+k+'">Copy RCL</button></div></details>';}).join(''):'<p class="muted">No games yet. Every game you play against a bot will be saved here.</p>';
@@ -467,21 +467,24 @@ function renderDiary(){const B=$('diaryBody'),vers=[...new Set(diaryGames.map(bo
  $('dAllMaps').onclick=()=>exportRcl(true);
  B.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{const g=gs[+b.dataset.copy];copyText(await gameLog(g)||'(log not found)',b,'Copy battle log');});
  B.querySelectorAll('[data-rcl]').forEach(b=>b.onclick=async()=>{const g=gs[+b.dataset.rcl];const rec=await gameRcl(g);copyText(rec?RCL.packFile([rec]):'(log not found)',b,'Copy RCL');});}
-// Export games as compact, self-describing Risk Compact Log (.rcl.jsonl) with Line-1 AI key header.
+// Export games as gzipped Risk Compact Log (.rcl.jsonl.gz) with Line-1 AI key header; falls back to plain .rcl.jsonl if gzip unsupported.
 function expSel(){const mp=$('optMap').value,md=$('optMode')?$('optMode').value:'dom';return {mp,md:md==='caps'?'capitals':'domination'};}
-function expLabel(){const {mp,md}=expSel();return 'Export .rcl: '+(MAP_NAMES[mp]||mp)+', '+(md==='capitals'?'Caps':'WD');}
-async function exportRcl(allMaps){const b=$(allMaps?'dAllMaps':'dALL'),origLabel=allMaps?'Export all (.rcl)':expLabel(),note=$('dSMnote');b.textContent='Packing logs…';
+function expLabel(){const {mp,md}=expSel();return 'Export .rcl.gz: '+(MAP_NAMES[mp]||mp)+', '+(md==='capitals'?'Caps':'WD');}
+async function gzipText(txt){if(typeof CompressionStream==='undefined')return null;try{const cs=new CompressionStream('gzip');const w=cs.writable.getWriter();w.write(new TextEncoder().encode(txt));w.close();return await new Response(cs.readable).blob();}catch(e){return null;}}
+async function exportRcl(allMaps){const b=$(allMaps?'dAllMaps':'dALL'),origLabel=allMaps?'Export all (.rcl.gz)':expLabel(),note=$('dSMnote');b.textContent='Packing logs…';
  const {mp,md}=expSel();
  const target=allMaps?diaryGames:diaryGames.filter(x=>x.map===mp&&(x.mode||'domination')===md);
  const recs=[];for(const g of target){const r=await gameRcl(g);if(r)recs.push(r);}
  const extra=allMaps?{scope:'all'}:{map:mp,mode:md==='capitals'?'caps':'dom'};
  const txt=RCL.packFile(recs,extra);
  const dateStr=new Date().toISOString().slice(0,10);
- const name=allMaps?('risk-logs-all-'+dateStr+'.rcl.jsonl'):('risk-logs-'+mp+'-'+(md==='capitals'?'caps':'wd')+'-'+dateStr+'.rcl.jsonl');
- const kb=(txt.length/1024).toFixed(1);
+ const base=allMaps?('risk-logs-all-'+dateStr+'.rcl.jsonl'):('risk-logs-'+mp+'-'+(md==='capitals'?'caps':'wd')+'-'+dateStr+'.rcl.jsonl');
  let dl=null;try{dl=typeof claude!=='undefined'&&claude.use?await claude.use('downloads'):null;}catch(e){}
- let saved=false;if(dl){try{await dl.save({filename:name,data:new Blob([txt],{type:'application/x-ndjson'})});saved=true;}catch(e){}}
- note.hidden=false;note.textContent=recs.length+' games, '+kb+' KB (RCL v1)'+(saved?', saved as '+name+'.':', copied: paste into '+name+'.');
+ let saved=false,name=base,outBytes=txt.length;
+ if(dl){const gz=await gzipText(txt);const blob=gz||new Blob([txt],{type:'application/x-ndjson'});if(gz){name=base+'.gz';outBytes=gz.size;}
+  try{await dl.save({filename:name,data:blob});saved=true;}catch(e){}}
+ const kb=(outBytes/1024).toFixed(1);
+ note.hidden=false;note.textContent=recs.length+' games, '+kb+' KB (RCL v1'+(name.endsWith('.gz')?' gzip':'')+')'+(saved?', saved as '+name+'.':', copied: paste into '+base+'.');
  b.textContent=origLabel;if(!saved)copyText(txt,b,origLabel);}
 async function openDiary(){togglePanel('menu','menuBtn',false);togglePanel('diaryPanel',null,true);$('diaryBox').hidden=true;$('diaryBody').innerHTML='<p class="muted">Loading…</p>';diaryGames=await loadDiary();renderDiary();}
 $('diaryBtn').onclick=openDiary;$('diaryClose').onclick=()=>togglePanel('diaryPanel',null,false);

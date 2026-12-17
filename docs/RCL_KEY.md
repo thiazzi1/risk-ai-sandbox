@@ -3,7 +3,7 @@
 **Risk Compact Log (RCL v1)** is the compact storage and export format used by **Risk AI Sandbox** (`js/rcl.js` and `tools/rcl.py`).
 
 - **Live UI:** stays 100% human-readable while playing.
-- **Storage & exports:** stored and exported as **RCL v1 NDJSON** (`.rcl.jsonl`, optionally `.rcl.jsonl.gz`) — **~6.2× smaller uncompressed (~1.5 KB/game) and ~28× smaller gzipped (~336 B/game)** compared to raw prose logs, while remaining plain-text, grep-able, deterministically replayable, and 100% map-agnostic.
+- **Storage & exports:** stored in the browser as compact RCL v1 (`~6.2×` smaller, ~`1.5 KB/game`) and exported by default as gzipped **`.rcl.jsonl.gz`** (`~28×` smaller, ~`336 B/game`; falls back to plain `.rcl.jsonl` if clipboard-copied). Every `tools/rcl.py` command reads both `.rcl.jsonl.gz` and plain `.rcl.jsonl` automatically.
 
 ---
 

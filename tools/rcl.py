@@ -839,7 +839,7 @@ def cmd_encode(args: argparse.Namespace) -> None:
     records = [encode(g, log_txt, names_for(g.get("map", "sw"))) for g, log_txt in pairs]
     records.sort(key=lambda r: r.get("ts", ""))
     out = args.out
-    if args.gz and not out.endswith(".gz"):
+    if not args.plain and not out.endswith(".gz"):
         out += ".gz"
     save_rcl_file(out, records)
     raw_bytes = sum(os.path.getsize(p) for p in args.inputs)
@@ -948,10 +948,11 @@ def main() -> None:
     ap.add_argument("--maps-dir", default=MAPS_DIR, help="directory containing maps/<id>.json")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    p = sub.add_parser("encode", help="encode games/logs JSON into .rcl.jsonl")
+    p = sub.add_parser("encode", help="encode games/logs JSON into .rcl.jsonl.gz (or plain .rcl.jsonl with --plain)")
     p.add_argument("inputs", nargs="+")
     p.add_argument("-o", "--out", required=True)
-    p.add_argument("--gz", action="store_true", help="also gzip output (.rcl.jsonl.gz)")
+    p.add_argument("--gz", action="store_true", help="gzip output (default)")
+    p.add_argument("--plain", action="store_true", help="write uncompressed plain-text .rcl.jsonl")
     p.set_defaults(fn=cmd_encode)
 
     p = sub.add_parser("search", help="search games in an .rcl.jsonl archive")
