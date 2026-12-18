@@ -194,28 +194,32 @@ function nnLegalForts(S,p,ctx){const a=[];for(const s of ctx.live){if(S.o[s]!==p
 // a whole turn for player p, played from the network (same events as seer5Turn, so the game shows it the same way).
 // Deploy: every territory whose share is at least NNB.DEP_SPLIT gets troops in proportion (usually just the top one).
 // Attack: the top choice, until that is "stop". Move-in: the chosen size. Fortify: the top choice; "part" moves half the stack.
-// ===== Elimination finisher (models with finish:true) =====
-// Before the network plays its turn, look for a deploy and a chain of attacks, each a certain win with Balanced Blitz odds
-// (planned with the fewest troops each battle can leave), that takes every enemy territory this turn. If one exists, play it
-// instead of the network's turn. Deploys only go where the player held territory at the start of the turn, and only before
-// that territory's first attack (all troops there go into a blitz); after each capture
-// some troops may be left behind for a second attack from the same territory. A depth-first search with a node and time budget.
+// ===== Elimination & Capital Conquest finisher (models with finish:true) =====
+// Matches sp_engine.py finish_plan: before the network plays its turn, look for a deploy and a chain of attacks, each a certain
+// win with Balanced Blitz odds (planned with the fewest troops each battle can leave).
+// - In Capital Conquest from turn >= 5 (player 2's round 3 turn onward), if p holds its own capital and 1-p holds theirs,
+//   first check for a certain capture of the enemy capital (up to 6 steps) -> wins immediately / at end of turn.
+// - Otherwise (or in World Domination), check for a certain full elimination of all enemy territories this turn.
 const FIN={nodes:40000,ms:250,last:null};
 const FMA=new Map();function finMinA(d,cap){const key=d*2+(cap?1:0);let a=FMA.get(key);if(a!==undefined)return a;a=1;while(a<2000&&!sureWin(a,d,cap))a++;FMA.set(key,a);return a;}
-function finishPlan(S,p,ctx,R){if(tzMap())return null;const t0=Date.now();const o=Int8Array.from(S.o),t=Int16Array.from(S.t);const start=new Uint8Array(o.length);
+function capFinishTarget(S,p,turn){if(typeof CAPS==='undefined'||!CAPS||typeof CAPOF==='undefined'||turn<5)return -1;const my=CAPOF[p],op=CAPOF[1-p];return my>=0&&op>=0&&S.o[my]===p&&S.o[op]===1-p?op:-1;}
+function finishPlan(S,p,ctx,R,target=-1){if(tzMap())return null;const t0=Date.now();const o=Int8Array.from(S.o),t=Int16Array.from(S.t);const start=new Uint8Array(o.length);
  let enemy=0;for(const i of ctx.live){if(o[i]===p)start[i]=1;else if(o[i]===1-p)enemy++;}if(!enemy)return null;
+ if(target>=0&&o[target]!==1-p)return null;
+ let dT=null;if(target>=0){dT=new Int16Array(o.length).fill(99);dT[target]=0;const q=[target];for(let qi=0;qi<q.length;qi++)for(const w of ctx.adj[q[qi]])if(dT[w]===99){dT[w]=dT[q[qi]]+1;q.push(w);}}
  const dep=new Int16Array(o.length),att=new Uint8Array(o.length),steps=[],seen=new Set();let nodes=0,out=null;
- function dfs(pool,left){if(!left){out={dep:Int16Array.from(dep),steps:steps.slice()};return true;}
+ function dfs(pool,left){if((target<0&&!left)||(target>=0&&o[target]===p)){out={dep:Int16Array.from(dep),steps:steps.slice()};return true;}
+  if(target>=0&&steps.length>=6)return false;
   if(++nodes>FIN.nodes||Date.now()-t0>FIN.ms)return false;const key=pool+'|'+o.join(',')+'|'+t.join(',');if(seen.has(key))return false;seen.add(key);
   const opts=[];for(const w of ctx.live){if(o[w]!==1-p)continue;const cap=isCap(w),need=finMinA(t[w],cap);
    for(const f of ctx.adj[w]){if(o[f]!==p)continue;const av=t[f]-1;const xs=[];if(av>=need)xs.push(0);else if(start[f]&&!att[f]&&av+pool>=need)xs.push(need-av);else continue;if(start[f]&&!att[f]&&pool>xs[0])xs.push(pool);
-    for(const x of xs){const a=sureWin(av+x,t[w],cap);if(!a)continue;const ks=[0];for(const v of ctx.adj[f])if(v!==w&&o[v]===1-p){const k=finMinA(t[v],isCap(v));if(a-k>=Math.max(1,Math.min(3,a))&&!ks.includes(k))ks.push(k);}
-     for(const k of ks)opts.push([a-k+0.001*k,f,w,x,a,k]);}}}
+    for(const x of xs){const a=sureWin(av+x,t[w],cap);if(!a)continue;const ks=[0];if(target<0){for(const v of ctx.adj[f])if(v!==w&&o[v]===1-p){const k=finMinA(t[v],isCap(v));if(a-k>=Math.max(1,Math.min(3,a))&&!ks.includes(k))ks.push(k);}}
+     for(const k of ks){const prio=target>=0?((w===target?1000:0)-dT[w]*10+a):a-k+0.001*k;opts.push([prio,f,w,x,a,k]);}}}}
   opts.sort((u,v)=>v[0]-u[0]);
   for(const[,f,w,x,a,k]of opts){const of=t[f],ow=t[w],af=att[f];att[f]=1;t[f]+=x;dep[f]+=x;o[w]=p;t[w]=a-k;t[f]=1+k;steps.push([f,w,k]);
    if(dfs(pool-x,left-1))return true;steps.pop();o[w]=1-p;t[w]=ow;t[f]=of;dep[f]-=x;att[f]=af;if(out===null&&(nodes>FIN.nodes||Date.now()-t0>FIN.ms))return false;}
   return false;}
- dfs(R,enemy);FIN.last={nodes,ms:Date.now()-t0,found:!!out};if(!out)return null;
+ dfs(R,enemy);FIN.last={nodes,ms:Date.now()-t0,found:!!out,target};if(!out)return null;
  // any troops not needed go on the first attacker
  let used=0;for(const i of ctx.live)used+=out.dep[i];if(R>used)out.dep[out.steps[0][0]]+=R-used;return out;}
 // slow rolling (models with slow:true): true random dice, one roll at a time, whenever they give a better chance to take the
@@ -228,13 +232,14 @@ function nnAtt(S,f,w,rng){const a=S.t[f]-1,d=S.t[w],cap=isCap(w);LAST_SWITCH=nul
 function nnRollOnce(S,f,w,rng){const ad=Math.min(3,S.t[f]-1),dd=Math.min(isCap(w)?3:2,S.t[w]),die=()=>1+((rng()*6)|0);
  const A=Array.from({length:ad},die).sort((x,y)=>y-x),D=Array.from({length:dd},die).sort((x,y)=>y-x);let la=0,ld=0;for(let k=0;k<Math.min(ad,dd);k++){if(A[k]>D[k])ld++;else la++;}
  S.t[f]-=la;S.t[w]-=ld;if(S.t[w]<=0){S.o[w]=S.o[f];S.t[w]=S.t[f]-1;S.t[f]=1;return true;}return false;}
-function runFinish(S,p,ctx,rng,plan,rec){LAST_DICE='bb';LAST_SWITCH=null;rec&&rec('note',-1,-1,100);for(const i of ctx.live)if(plan.dep[i]>0){S.t[i]+=plan.dep[i];rec&&rec('deploy',i,-1,plan.dep[i]);}
- for(const[f,w,k]of plan.steps){if(S.o[w]===p)continue;const a0=S.t[f]-1,d0=S.t[w];const won=attack(S,f,w,rng);if(won){S.cap=1;const a=S.t[w];const kk=Math.min(k,a-Math.min(3,a));if(kk>0){S.t[w]-=kk;S.t[f]+=kk;}}rec&&rec('attack',f,w,a0,d0,won);if(!won||!alive(S,1-p,ctx))break;}}
+function runFinish(S,p,ctx,rng,plan,rec,target=-1){LAST_DICE='bb';LAST_SWITCH=null;rec&&rec('note',-1,-1,100);for(const i of ctx.live)if(plan.dep[i]>0){S.t[i]+=plan.dep[i];rec&&rec('deploy',i,-1,plan.dep[i]);}
+ for(const[f,w,k]of plan.steps){if(S.o[w]===p)continue;const a0=S.t[f]-1,d0=S.t[w];const won=attack(S,f,w,rng);if(won){S.cap=1;const a=S.t[w];const kk=Math.min(k,a-Math.min(3,a));if(kk>0){S.t[w]-=kk;S.t[f]+=kk;}}rec&&rec('attack',f,w,a0,d0,won);if(!won||!alive(S,1-p,ctx)||(target>=0&&S.o[target]===p))break;}}
 function finishOn(){return typeof NN_MODELS!=='undefined'&&!!NN_MODELS[BOT]&&!!NN_MODELS[BOT].finish;}
-// a certain elimination that needs this turn's trade-in: trade even if the network would hold
-function finishTradeHelps(S,p,ctx,R){return finishOn()&&!finishPlan(S,p,ctx,R)&&!!finishPlan(S,p,ctx,R+tradeVal(S.k));}
+function anyFinishPlan(S,p,ctx,R,turn){const capT=capFinishTarget(S,p,turn);if(capT>=0){const cp=finishPlan(S,p,ctx,R,capT);if(cp)return{plan:cp,target:capT};}const ep=finishPlan(S,p,ctx,R);return ep?{plan:ep,target:-1}:null;}
+// a certain capital capture or elimination that needs this turn's trade-in: trade even if the network would hold
+function finishTradeHelps(S,p,ctx,R,turn=0){return finishOn()&&!anyFinishPlan(S,p,ctx,R,turn)&&!!anyFinishPlan(S,p,ctx,R+tradeVal(S.k),turn);}
 function nnTurn(S,p,ctx,rng,extra,first,turn,rec,cards,hist){if(!NNW)throw new Error('neural network weights not loaded');
- const R=income(S,p,ctx)+extra;if(finishOn()){const pl=finishPlan(S,p,ctx,R);if(pl){runFinish(S,p,ctx,rng,pl,rec);return;}}const base={p,first,turn,cards:cards||NN_NOCARDS,hist:hist||null};const A4=nnFmt()==='a4';
+ const R=income(S,p,ctx)+extra;if(finishOn()){const fp=anyFinishPlan(S,p,ctx,R,turn);if(fp){runFinish(S,p,ctx,rng,fp.plan,rec,fp.target);return;}}const base={p,first,turn,cards:cards||NN_NOCARDS,hist:hist||null};const A4=nnFmt()==='a4';
  if(A4){let left=R;for(let step=0;step<NNB.DEP_STEPS&&left>0;step++){const d=nnDecide({...base,kind:'deploy',o:S.o,t:S.t,r:left});const i=nnArgmax(d.logits);
    const n=step===NNB.DEP_STEPS-1?left:nnChunk(nnArgmax(d.amt(i)),left);S.t[i]+=n;left-=n;rec&&rec('deploy',i,-1,n);}}
  else{const dl=nnDecide({...base,kind:'deploy',o:S.o,t:S.t,r:R}).logits;let mx=-Infinity;for(const v of dl)if(v>mx)mx=v;const ex=dl.map(v=>v===-Infinity?0:Math.exp(v-mx));const se=ex.reduce((a,b)=>a+b,0);
