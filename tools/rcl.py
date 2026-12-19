@@ -426,6 +426,24 @@ def encode(game: dict[str, Any], raw_log: str, names: list[str], eval_map: dict[
                     evs.append(sim.encode_board())
                 continue
 
+        if (m := re.match(r"^Troops:\s*you\s+(\d+),\s*.+?\s+(\d+)\s*·\s*Income:\s*you\s*\+(\d+),\s*.+?\s*\+(\d+)(?:\s*·\s*Eval:\s*.+?\s+([0-9.]+)%\s*\(you\s+[0-9.]+%\))?$", s)):
+            ti = len(evs) - 1
+            if ti >= 0 and evs[ti].startswith("B"):
+                ti -= 1
+            if ti >= 0 and evs[ti].startswith("T"):
+                tbody, tmeta = split_meta(evs[ti])
+                prev = tmeta or {}
+                meta: dict[str, Any] = {"tr": f"{m.group(1)}/{m.group(2)}", "inc": f"{m.group(3)}/{m.group(4)}"}
+                if m.group(5) is not None:
+                    meta["ev"] = m.group(5)
+                elif "ev" in prev:
+                    meta["ev"] = prev["ev"]
+                for k, v in prev.items():
+                    if k not in ("tr", "inc", "ev"):
+                        meta[k] = v
+                evs[ti] = f"{tbody}{fmt_meta(meta)}"
+                continue
+
         if re.match(r"^(?:You move|.+\s+moves)\s+first\.", s):
             if not bz and "Blizzards on " in s:
                 bm = re.search(r"Blizzards on\s+(.+)\.$", s)
@@ -618,8 +636,26 @@ def decode(rec: dict[str, Any], names: list[str]) -> str:
         first_line += " Blizzards on " + " and ".join(nm(i) for i in rec["bz"]) + "."
     out.append(first_line)
 
+    def fmt_turn_stat(meta: dict[str, Any] | None) -> str | None:
+        if not meta or not any(k in meta for k in ("tr", "inc", "ev")):
+            return None
+        parts = []
+        if "tr" in meta:
+            a, b = str(meta["tr"]).split("/")
+            parts.append(f"Troops: you {a}, {bot} {b}")
+        if "inc" in meta:
+            a, b = str(meta["inc"]).split("/")
+            parts.append(f"Income: you +{a}, {bot} +{b}")
+        if "ev" in meta:
+            ev = float(meta["ev"])
+            y_ev = round(100.0 - ev, 1)
+            y_s = f"{y_ev:g}" if y_ev == int(y_ev) else f"{y_ev:.1f}"
+            parts.append(f"Eval: {bot} {meta['ev']}% (you {y_s}%)")
+        return " · ".join(parts)
+
     tokens = split_events(rec.get("ev", ""))
     pending_board = False
+    pending_stat: str | None = None
 
     for ti, tok in enumerate(tokens):
         body, meta = split_meta(tok)
@@ -630,19 +666,29 @@ def decode(rec: dict[str, Any], names: list[str]) -> str:
             m = re.match(r"^T(\d+)\s+([01])$", body)
             if m:
                 sim.apply_token(tok)
-                ev_note = f" [eval {meta['ev']}%]" if (meta and "ev" in meta) else ""
-                out.extend(["", f"TURN {m.group(1)}, {'YOU' if m.group(2) == '0' else bot.upper()}{ev_note}"])
+                out.extend(["", f"TURN {m.group(1)}, {'YOU' if m.group(2) == '0' else bot.upper()}"])
+                stat_line = fmt_turn_stat(meta)
                 if ti + 1 < len(tokens) and tokens[ti + 1].startswith("B"):
                     pending_board = True
-                elif sim.initialized:
-                    out.append(format_board(sim, names, is_caps))
+                    pending_stat = stat_line
+                else:
+                    if sim.initialized:
+                        out.append(format_board(sim, names, is_caps))
+                    if stat_line:
+                        out.append(stat_line)
             continue
         if c == "B":
             sim.apply_token(tok)
             if pending_board or ti == len(tokens) - 1:
                 out.append(format_board(sim, names, is_caps))
+                if pending_stat:
+                    out.append(pending_stat)
+                    pending_stat = None
                 pending_board = False
             continue
+        if pending_stat:
+            out.append(pending_stat)
+            pending_stat = None
         pending_board = False
 
         if c == "!":
@@ -779,7 +825,7 @@ def file_header(extra: dict[str, Any] | None = None) -> dict[str, Any]:
         "key": {
             "p": "0=You,1=Bot,-=Sys",
             "ev": "T=turn,B=boardSync(+You/-Bot/0Bliz|c0,c1,tv[|cp0,cp1]),d=draft,p=place,c=cap,r=deploy,A=blitz(=rem win/xrem fail),S=slowRoll,O=oneRoll,m=moveIn,f=fortify,k=card,x=trade(-=hold),u=undo,v=eval,W=win,!=note",
-            "ext": "@k=v optional per-event metadata (e.g. @ev=54.2,@p=87,@tp=72,bp=68,sw=4v2)",
+            "ext": "@k=v optional per-event metadata (e.g. @tr=42/38,inc=7/6,ev=54.2,@p=87,@tp=72,bp=68,sw=4v2)",
         },
     }
     if extra:
@@ -900,7 +946,13 @@ def cmd_replay(args: argparse.Namespace) -> None:
         bot_tr = sum(fr["t"][i] for i, o in enumerate(fr["o"]) if o == 1)
         you_n = sum(1 for o in fr["o"] if o == 0)
         bot_n = sum(1 for o in fr["o"] if o == 1)
-        print(f"T{fr['turn']:2d} cur={fr['cur']} | You {you_n}t/{you_tr}tr vs Bot {bot_n}t/{bot_tr}tr | cards={fr['cards']} tv={fr['tv']} cap={fr['cap']} | {fr['tok']}")
+        meta = fr.get("meta") or {}
+        extra = ""
+        if "inc" in meta:
+            extra += f" inc={meta['inc']}"
+        if "ev" in meta:
+            extra += f" ev={meta['ev']}%"
+        print(f"T{fr['turn']:2d} cur={fr['cur']} | You {you_n}t/{you_tr}tr vs Bot {bot_n}t/{bot_tr}tr{extra} | cards={fr['cards']} tv={fr['tv']} cap={fr['cap']} | {fr['tok']}")
 
 
 def cmd_positions(args: argparse.Namespace) -> None:
@@ -930,6 +982,11 @@ def cmd_positions(args: argparse.Namespace) -> None:
                     "cards": fr["cards"],
                     "tv": fr["tv"],
                 }
+                meta = fr.get("meta") or {}
+                if "inc" in meta and "/" in str(meta["inc"]):
+                    row["inc"] = [int(x) for x in str(meta["inc"]).split("/", 1)]
+                if "ev" in meta:
+                    row["ev"] = float(meta["ev"])
                 f.write(json.dumps(row, separators=(",", ":")) + "\n")
                 count += 1
     print(f"Exported {count} turn-start positions -> {args.out}")

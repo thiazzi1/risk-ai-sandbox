@@ -373,6 +373,23 @@
         }
       }
 
+      // Turn summary line ("Troops: you 42, Bot 38 · Income: you +7, Bot +6 [· Eval: Bot 57.3% (you 42.7%)]")
+      // Absorbed into the preceding T token as @tr=42/38,inc=7/6[,ev=57.3] for compact storage.
+      if ((m = /^Troops:\s*you\s+(\d+),\s*.+?\s+(\d+)\s*·\s*Income:\s*you\s*\+(\d+),\s*.+?\s*\+(\d+)(?:\s*·\s*Eval:\s*.+?\s+([0-9.]+)%\s*\(you\s+[0-9.]+%\))?$/.exec(s))) {
+        let ti = evs.length - 1;
+        if (ti >= 0 && evs[ti][0] === 'B') ti--;
+        if (ti >= 0 && evs[ti][0] === 'T') {
+          const parsed = splitMeta(evs[ti]);
+          const prev = parsed.meta || {};
+          const meta = { tr: m[1] + '/' + m[2], inc: m[3] + '/' + m[4] };
+          if (m[5] !== undefined) meta.ev = m[5];
+          else if (prev.ev !== undefined) meta.ev = prev.ev;
+          for (const k of Object.keys(prev)) if (k !== 'tr' && k !== 'inc' && k !== 'ev') meta[k] = prev[k];
+          evs[ti] = parsed.body + fmtMeta(meta);
+          continue;
+        }
+      }
+
       // Opening line ("You move first. Blizzards on ...") — already stored in header (fm, bz); skip if redundant
       if (/^(?:You move|.+\s+moves)\s+first\./.test(s)) {
         if (!bz.length && s.includes('Blizzards on ')) {
@@ -571,8 +588,17 @@
     if (rec.bz && rec.bz.length) firstLine += ' Blizzards on ' + rec.bz.map(nm).join(' and ') + '.';
     out.push(firstLine);
 
+    const fmtTurnStat = meta => {
+      if (!meta || (meta.tr === undefined && meta.inc === undefined && meta.ev === undefined)) return null;
+      const parts = [];
+      if (meta.tr !== undefined) { const [a, b] = String(meta.tr).split('/'); parts.push('Troops: you ' + a + ', ' + bot + ' ' + b); }
+      if (meta.inc !== undefined) { const [a, b] = String(meta.inc).split('/'); parts.push('Income: you +' + a + ', ' + bot + ' +' + b); }
+      if (meta.ev !== undefined) { const ev = +meta.ev, yEv = +(100 - ev).toFixed(1); parts.push('Eval: ' + bot + ' ' + meta.ev + '% (you ' + yEv + '%)'); }
+      return parts.join(' · ');
+    };
+
     const tokens = splitEvents(rec.ev);
-    let pendingBoardAfterTurn = false;
+    let pendingBoardAfterTurn = false, pendingTurnStat = null;
 
     for (let ti = 0; ti < tokens.length; ti++) {
       const tok = tokens[ti];
@@ -583,12 +609,15 @@
         const m = /^T(\d+)\s+([01])$/.exec(body);
         if (m) {
           applyTokenToSim(sim, tok);
-          const evNote = meta && meta.ev !== undefined ? ' [eval ' + meta.ev + '%]' : '';
-          out.push('', 'TURN ' + m[1] + ', ' + (m[2] === '0' ? 'YOU' : bot.toUpperCase()) + evNote);
-          // If the very next token is a B sync, let B emit the board line; otherwise emit reconstructed board now!
+          out.push('', 'TURN ' + m[1] + ', ' + (m[2] === '0' ? 'YOU' : bot.toUpperCase()));
+          const statLine = fmtTurnStat(meta);
+          // If the very next token is a B sync, let B emit the board line first, then statLine!
           const nextTok = tokens[ti + 1];
-          if (nextTok && nextTok[0] === 'B') pendingBoardAfterTurn = true;
-          else if (sim.initialized) out.push(formatBoard(sim, names, isCaps));
+          if (nextTok && nextTok[0] === 'B') { pendingBoardAfterTurn = true; pendingTurnStat = statLine; }
+          else {
+            if (sim.initialized) out.push(formatBoard(sim, names, isCaps));
+            if (statLine) out.push(statLine);
+          }
         }
         continue;
       }
@@ -596,10 +625,12 @@
         applyTokenToSim(sim, tok);
         if (pendingBoardAfterTurn || ti === tokens.length - 1) {
           out.push(formatBoard(sim, names, isCaps));
+          if (pendingTurnStat) { out.push(pendingTurnStat); pendingTurnStat = null; }
           pendingBoardAfterTurn = false;
         }
         continue;
       }
+      if (pendingTurnStat) { out.push(pendingTurnStat); pendingTurnStat = null; }
       pendingBoardAfterTurn = false;
 
       if (c === '!') {
@@ -739,7 +770,7 @@
       key: {
         p: '0=You,1=Bot,-=Sys',
         ev: 'T=turn,B=boardSync(+You/-Bot/0Bliz|c0,c1,tv[|cp0,cp1]),d=draft,p=place,c=cap,r=deploy,A=blitz(=rem win/xrem fail),S=slowRoll,O=oneRoll,m=moveIn,f=fortify,k=card,x=trade(-=hold),u=undo,v=eval,W=win,!=note',
-        ext: '@k=v optional per-event metadata (e.g. @ev=54.2,@p=87,@tp=72,bp=68,sw=4v2)'
+        ext: '@k=v optional per-event metadata (e.g. @tr=42/38,inc=7/6,ev=54.2,@p=87,@tp=72,bp=68,sw=4v2)'
       }
     }, extra || {});
   }

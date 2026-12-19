@@ -71,12 +71,12 @@ Events are separated by `;`. Inside verbatim `!` text, `;` is escaped as `\;`, `
 
 ## 3. Forward-Compatible Extensions (`@k=v`)
 
-**Any non-`!` event token can append `@key=val,key2=val2`** to attach optional telemetry without changing the base schema:
-- `T5 0@ev=61.4` — Bot's perceived win probability % (`0..100`, from the bot's value head) at Turn 5 start.
+**Any non-`!` event token can append `@key=val,key2=val2`** to attach optional telemetry without changing the base schema (multi-value fields use `/` so `,` stays the key separator):
+- `T5 0@tr=42/38,inc=7/6,ev=61.4` — Turn 5 start: troop totals (`you/bot`), per-turn incomes (`you/bot`), and bot's perceived win probability % (`0..100`, from the bot's value head).
 - `A0 1>0 5v3=4@p=84` — Balanced Blitz win odds (%) before attack.
 - `S1 4>5 6v4=3@tp=78,bp=72,sw=4v2` — True-dice %, Blitz %, and switch point.
 - `r0 6+5@to=1` — Auto-placed due to turn timer expiring.
-- Future keys (e.g. `@tr=45,39`, `@ms=1420`, `@v=0.28`): unknown keys are preserved in `meta` and safely ignored by older decoders.
+- Future keys (e.g. `@ms=1420`, `@fin=1`): unknown keys are preserved in `meta` and safely ignored by older decoders.
 
 ---
 
