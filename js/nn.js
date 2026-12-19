@@ -188,6 +188,7 @@ function nnPlacementFree(S,p,first,n,rng){const o=Array.from(S.o),t=o.map(v=>v==
  return Object.entries(add).map(([i,m])=>[+i,m]).sort((a,b)=>b[1]-a[1]);}
 function nnTradeDecision(S,p,first,turn,cards,hist){return nnArgmax(nnDecide({kind:'trade',o:S.o,t:S.t,p,first:first===p,turn,cards,cap:0,hist:hist||null}).logits)===1;}
 const nnArgmax=a=>{let b=0;for(let i=1;i<a.length;i++)if(a[i]>a[b])b=i;return b;};
+function nnTopProb(logits,idx){let mx=-Infinity;for(let i=0;i<logits.length;i++)if(logits[i]>mx)mx=logits[i];if(!isFinite(mx)||logits[idx]===-Infinity)return null;let s=0;for(let i=0;i<logits.length;i++)if(logits[i]>-Infinity)s+=Math.exp(logits[i]-mx);return s>0?Math.round(Math.exp(logits[idx]-mx)/s*100):null;}
 function nnLegalAttacks(S,p,ctx){const a=[];for(const f of ctx.live)if(S.o[f]===p&&S.t[f]>=2)for(const w of ctx.adj[f])if(S.o[w]===1-p)a.push([f,w]);return a;}
 function nnLegalForts(S,p,ctx){const a=[];for(const s of ctx.live){if(S.o[s]!==p||S.t[s]<2)continue;const seen=new Uint8Array(NT);seen[s]=1;const q=[s];
  for(let qi=0;qi<q.length;qi++)for(const w of ctx.adj[q[qi]]){if(seen[w]||S.o[w]!==p)continue;seen[w]=1;q.push(w);a.push([s,w]);}}return a;}
@@ -229,10 +230,10 @@ function nnAtt(S,f,w,rng){const a=S.t[f]-1,d=S.t[w],cap=isCap(w);LAST_SWITCH=nul
  if(tzMap()||!SLOW_ALL&&(!NN_MODELS[BOT]||!NN_MODELS[BOT].slow)||a<1||trueP(a,d,cap)<=bbBattle(a,d,cap).p){LAST_DICE=tzMap()?'tz':'bb';return attack(S,f,w,rng);}
  LAST_DICE='true';const r=trueBlitz(a,d,rng,cap),ra=(r/1000)|0,rd=r%1000;if(rd===0){S.o[w]=S.o[f];S.t[w]=ra;S.t[f]=1;return true;}S.t[f]=1;S.t[w]=rd;return false;}
 // one round of true dice (13 Dec, the att_one head): attacker up to 3 dice, defender up to 2 (3 on a capital); returns true on capture
-function nnRollOnce(S,f,w,rng){const ad=Math.min(3,S.t[f]-1),dd=Math.min(isCap(w)?3:2,S.t[w]),die=()=>1+((rng()*6)|0);
+function nnRollOnce(S,f,w,rng){LAST_DICE='one';LAST_SWITCH=null;const ad=Math.min(3,S.t[f]-1),dd=Math.min(isCap(w)?3:2,S.t[w]),die=()=>1+((rng()*6)|0);
  const A=Array.from({length:ad},die).sort((x,y)=>y-x),D=Array.from({length:dd},die).sort((x,y)=>y-x);let la=0,ld=0;for(let k=0;k<Math.min(ad,dd);k++){if(A[k]>D[k])ld++;else la++;}
  S.t[f]-=la;S.t[w]-=ld;if(S.t[w]<=0){S.o[w]=S.o[f];S.t[w]=S.t[f]-1;S.t[f]=1;return true;}return false;}
-function runFinish(S,p,ctx,rng,plan,rec,target=-1){LAST_DICE='bb';LAST_SWITCH=null;rec&&rec('note',-1,-1,100);for(const i of ctx.live)if(plan.dep[i]>0){S.t[i]+=plan.dep[i];rec&&rec('deploy',i,-1,plan.dep[i]);}
+function runFinish(S,p,ctx,rng,plan,rec,target=-1){LAST_DICE='bb';LAST_SWITCH=null;rec&&rec('note',-1,-1,100,0,false,{fin:target>=0?'cap':'elim'});for(const i of ctx.live)if(plan.dep[i]>0){S.t[i]+=plan.dep[i];rec&&rec('deploy',i,-1,plan.dep[i]);}
  for(const[f,w,k]of plan.steps){if(S.o[w]===p)continue;const a0=S.t[f]-1,d0=S.t[w];const won=attack(S,f,w,rng);if(won){S.cap=1;const a=S.t[w];const kk=Math.min(k,a-Math.min(3,a));if(kk>0){S.t[w]-=kk;S.t[f]+=kk;}}rec&&rec('attack',f,w,a0,d0,won);if(!won||!alive(S,1-p,ctx)||(target>=0&&S.o[target]===p))break;}}
 function finishOn(){return typeof NN_MODELS!=='undefined'&&!!NN_MODELS[BOT]&&!!NN_MODELS[BOT].finish;}
 function anyFinishPlan(S,p,ctx,R,turn){const capT=capFinishTarget(S,p,turn);if(capT>=0){const cp=finishPlan(S,p,ctx,R,capT);if(cp)return{plan:cp,target:capT};}const ep=finishPlan(S,p,ctx,R);return ep?{plan:ep,target:-1}:null;}
@@ -240,21 +241,22 @@ function anyFinishPlan(S,p,ctx,R,turn){const capT=capFinishTarget(S,p,turn);if(c
 function finishTradeHelps(S,p,ctx,R,turn=0){return finishOn()&&!anyFinishPlan(S,p,ctx,R,turn)&&!!anyFinishPlan(S,p,ctx,R+tradeVal(S.k),turn);}
 function nnTurn(S,p,ctx,rng,extra,first,turn,rec,cards,hist){if(!NNW)throw new Error('neural network weights not loaded');
  const R=income(S,p,ctx)+extra;if(finishOn()){const fp=anyFinishPlan(S,p,ctx,R,turn);if(fp){runFinish(S,p,ctx,rng,fp.plan,rec,fp.target);return;}}const base={p,first,turn,cards:cards||NN_NOCARDS,hist:hist||null};const A4=nnFmt()==='a4';
- if(A4){let left=R;for(let step=0;step<NNB.DEP_STEPS&&left>0;step++){const d=nnDecide({...base,kind:'deploy',o:S.o,t:S.t,r:left});const i=nnArgmax(d.logits);
-   const n=step===NNB.DEP_STEPS-1?left:nnChunk(nnArgmax(d.amt(i)),left);S.t[i]+=n;left-=n;rec&&rec('deploy',i,-1,n);}}
+ if(A4){let left=R;for(let step=0;step<NNB.DEP_STEPS&&left>0;step++){const d=nnDecide({...base,kind:'deploy',o:S.o,t:S.t,r:left});const i=nnArgmax(d.logits);const conf=rec?nnTopProb(d.logits,i):null;
+   const n=step===NNB.DEP_STEPS-1?left:nnChunk(nnArgmax(d.amt(i)),left);S.t[i]+=n;left-=n;rec&&rec('deploy',i,-1,n,0,false,conf!=null?{conf}:null);}}
  else{const dl=nnDecide({...base,kind:'deploy',o:S.o,t:S.t,r:R}).logits;let mx=-Infinity;for(const v of dl)if(v>mx)mx=v;const ex=dl.map(v=>v===-Infinity?0:Math.exp(v-mx));const se=ex.reduce((a,b)=>a+b,0);
  let picks=ex.map((v,i)=>[i,v/se]).filter(([,q])=>q>=NNB.DEP_SPLIT).sort((a,b)=>b[1]-a[1]);if(!picks.length)picks=[[nnArgmax(dl),1]];
- const tot=picks.reduce((a,[,q])=>a+q,0);let left=R;const dep=picks.map(([i,q],k)=>{const n=k===picks.length-1?left:Math.round(R*q/tot);left-=n;return[i,n];});
- for(const[i,n]of dep)if(n>0){S.t[i]+=n;rec&&rec('deploy',i,-1,n);}}
+ const tot=picks.reduce((a,[,q])=>a+q,0);let left=R;const dep=picks.map(([i,q],k)=>{const n=k===picks.length-1?left:Math.round(R*q/tot);left-=n;return[i,n,Math.round(q*100)];});
+ for(const[i,n,conf]of dep)if(n>0){S.t[i]+=n;rec&&rec('deploy',i,-1,n,0,false,{conf});}}
  let ones=0;for(let g=0;g<80;g++){const cand=nnLegalAttacks(S,p,ctx);if(!cand.length)break;const d=nnDecide({...base,kind:'attack',o:S.o,t:S.t,cand,cap:S.cap,oneOK:ones<60&&!tzMap()});const y=nnArgmax(d.logits);if(y===cand.length)break;
+  const conf=rec?nnTopProb(d.logits,y):null;
   if(y>cand.length){const[f,w]=cand[y-cand.length-1];const a0=S.t[f]-1,d0=S.t[w];ones++;g--;const won=nnRollOnce(S,f,w,rng);
    if(won){S.cap=1;const a=S.t[w],mn=Math.min(3,a);if(a>mn){const c=nnArgmax(nnDecide({...base,kind:'movein',o:S.o,t:S.t,a,mn,fw:[f,w],cap:S.cap}).logits);const m=nnMoveinAmount(c,a,mn);S.t[w]=m;S.t[f]=1+a-m;}}
-   rec&&rec(won?'attack':'roll',f,w,a0,d0,won);if(won&&!alive(S,1-p,ctx))return true;continue;}
+   rec&&rec(won?'attack':'roll',f,w,a0,d0,won,conf!=null?{conf}:null);if(won&&!alive(S,1-p,ctx))return true;continue;}
   const[f,w]=cand[y];const a0=S.t[f]-1,d0=S.t[w];const won=nnAtt(S,f,w,rng);if(won){S.cap=1;const a=S.t[w],mn=Math.min(3,a);
    if(a>mn){const c=nnArgmax(nnDecide({...base,kind:'movein',o:S.o,t:S.t,a,mn,fw:[f,w],cap:S.cap}).logits);const m=nnMoveinAmount(c,a,mn);S.t[w]=m;S.t[f]=1+a-m;}}
-  rec&&rec('attack',f,w,a0,d0,won);if(!alive(S,1-p,ctx))return true;}
+  rec&&rec('attack',f,w,a0,d0,won,conf!=null?{conf}:null);if(!alive(S,1-p,ctx))return true;}
  const fc=nnLegalForts(S,p,ctx);if(fc.length){const d=nnDecide({...base,kind:'fortify',o:S.o,t:S.t,cand:fc,cap:S.cap,ctx});const y=nnArgmax(d.logits);
-  if(y<fc.length){const[s,w]=fc[y];let n;if(A4)n=nnChunk(nnArgmax(d.amt(fc[y])),S.t[s]-1);else{const part=nnArgmax(d.amt(fc[y]))===1;n=part?Math.max(1,Math.ceil((S.t[s]-1)/2)):S.t[s]-1;}S.t[s]-=n;S.t[w]+=n;rec&&rec('fortify',s,w,n);}}
+  if(y<fc.length){const conf=rec?nnTopProb(d.logits,y):null;const[s,w]=fc[y];let n;if(A4)n=nnChunk(nnArgmax(d.amt(fc[y])),S.t[s]-1);else{const part=nnArgmax(d.amt(fc[y]))===1;n=part?Math.max(1,Math.ceil((S.t[s]-1)/2)):S.t[s]-1;}S.t[s]-=n;S.t[w]+=n;rec&&rec('fortify',s,w,n,0,false,conf!=null?{conf}:null);}}
  return false;}
 // ================= Zero SM1: the Alpha Zero SM network (format z1) and its small search =================
 // Raw inputs only (owner, troops, on my card, the last 8 half-turns' troop and owner changes, its bonus and the bonus's value, plus the
@@ -350,11 +352,12 @@ function zTurn(S,p,ctx,rng,extra,first,turn,rec,cards){if(!NNW)throw new Error('
    if(g!==undefined){groups[g].l=zLse(groups[g].l,lt[j]+la[c]);if(la[c]>groups[g].bl){groups[g].bl=la[c];groups[g].c=c;}}else{where.set(key,groups.length);groups.push({i,m,l:lt[j]+la[c],c,bl:la[c]});}}});
   const k=zSearch(groups.map(x=>x.l),ZS.deploy,cand=>cand.map(a=>{const t2=Int16Array.from(S.t);t2[groups[a].i]+=groups[a].m;const R2=left-groups[a].m;
    return zValue({...base,kind:R2>0?'deploy':'attack',o:S.o,t:t2,r:R2});}),d.value);
-  const{i,m}=groups[k];S.t[i]+=m;left-=m;rec&&rec('deploy',i,-1,m);}
- for(let n=0;n<200;n++){const cand=nnLegalAttacks(S,p,ctx);if(!cand.length)break;const y=nnArgmax(zDecide({...base,kind:'attack',o:S.o,t:S.t,cand,cap:S.cap}).logits);if(y===cand.length)break;
+  const{i,m}=groups[k];const conf=rec?Math.round(Math.exp(groups[k].l)*100):null;S.t[i]+=m;left-=m;rec&&rec('deploy',i,-1,m,0,false,conf!=null?{conf}:null);}
+ for(let n=0;n<200;n++){const cand=nnLegalAttacks(S,p,ctx);if(!cand.length)break;const d=zDecide({...base,kind:'attack',o:S.o,t:S.t,cand,cap:S.cap});const y=nnArgmax(d.logits);if(y===cand.length)break;
+  const conf=rec?nnTopProb(d.logits,y):null;
   const[f,w]=cand[y];const a0=S.t[f]-1,d0=S.t[w];const won=nnAtt(S,f,w,rng);if(won){S.cap=1;const a=S.t[w],mn=Math.min(3,a);
    if(a>mn){const c=nnArgmax(zDecide({...base,kind:'movein',o:S.o,t:S.t,a,mn,fw:[f,w],cap:1}).logits);const m=nnMoveinAmount(c,a,mn);S.t[w]=m;S.t[f]=1+a-m;}}
-  rec&&rec('attack',f,w,a0,d0,won);if(!alive(S,1-p,ctx))return true;}
+  rec&&rec('attack',f,w,a0,d0,won,conf!=null?{conf}:null);if(!alive(S,1-p,ctx))return true;}
  const fc=nnLegalForts(S,p,ctx);if(fc.length){const d=zDecide({...base,kind:'fortify',o:S.o,t:S.t,cand:fc,cap:S.cap});const lp=zLsm(d.logits),K=fc.length;const groups=[],where=new Map();
   for(let k=0;k<K;k++){const la=zLsm(d.amt(k)),av=S.t[fc[k][0]]-1;for(let c=0;c<7;c++){const n=nnChunk(c,av),key=k*1000+n;const g=where.get(key);
    if(g!==undefined){groups[g].l=zLse(groups[g].l,lp[k]+la[c]);}else{where.set(key,groups.length);groups.push({k,n,l:lp[k]+la[c]});}}}
@@ -362,5 +365,5 @@ function zTurn(S,p,ctx,rng,extra,first,turn,rec,cards){if(!NNW)throw new Error('
   const sh=[nl/3/(nl+2),nl/3/(nl+2),nl/3/(nl+2),2/(nl+2)],cdq={c:cq,hand:sh.map(x=>cq[q]*x),ht:[],k:cards.k||0};
   const g=zSearch(groups.map(x=>x.l),ZS.fort,cand=>cand.map(a=>{const t2=Int16Array.from(S.t);const{k,n}=groups[a];if(k<K){t2[fc[k][0]]-=n;t2[fc[k][1]]+=n;}
    const h2=zHistOf((ZHB||[]).concat([{o:Int8Array.from(S.o),t:t2}]),q);return -zValue({kind:'deploy',o:S.o,t:t2,p:q,first:!first,turn:turn+1,cards:cdq,hist:h2,r:income({o:S.o,t:t2},q,ctx)+(turn+1===1?3:0)});}),d.value);
-  const{k,n}=groups[g];if(k<K){const[s,w]=fc[k];S.t[s]-=n;S.t[w]+=n;rec&&rec('fortify',s,w,n);}}
+  const{k,n}=groups[g];if(k<K){const conf=rec?Math.round(Math.exp(groups[g].l)*100):null;const[s,w]=fc[k];S.t[s]-=n;S.t[w]+=n;rec&&rec('fortify',s,w,n,0,false,conf!=null?{conf}:null);}}
  return false;}

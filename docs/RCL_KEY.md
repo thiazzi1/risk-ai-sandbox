@@ -71,12 +71,22 @@ Events are separated by `;`. Inside verbatim `!` text, `;` is escaped as `\;`, `
 
 ## 3. Forward-Compatible Extensions (`@k=v`)
 
-**Any non-`!` event token can append `@key=val,key2=val2`** to attach optional telemetry without changing the base schema (multi-value fields use `/` so `,` stays the key separator):
-- `T5 0@tr=42/38,inc=7/6,ev=61.4` — Turn 5 start: troop totals (`you/bot`), per-turn incomes (`you/bot`), and bot's perceived win probability % (`0..100`, from the bot's value head).
-- `A0 1>0 5v3=4@p=84` — Balanced Blitz win odds (%) before attack.
-- `S1 4>5 6v4=3@tp=78,bp=72,sw=4v2` — True-dice %, Blitz %, and switch point.
-- `r0 6+5@to=1` — Auto-placed due to turn timer expiring.
-- Future keys (e.g. `@ms=1420`, `@fin=1`): unknown keys are preserved in `meta` and safely ignored by older decoders.
+**Any non-`!` event token can append `@key=val,key2=val2`** to attach optional telemetry without changing the base schema (multi-value fields use `/` or `>` so `,` stays the key separator):
+- **Turn header (`T`):** `T5 0@tr=42/38,inc=8/6,bon=3/0,cb=0/2,ev=61.4,sec=14,nc=1,fin=cap`
+  - `tr=you/bot`: total troops at turn start.
+  - `inc=you/bot`: per-turn incomes at turn start.
+  - `bon=you/bot`: continent bonus income portion (omitted when `0/0`).
+  - `cb=you/bot`: consecutive turns without earning a card (card-block drought, omitted when `0/0`).
+  - `ev=<pct>`: bot's perceived win probability % (`0..100`, from its value head).
+  - `sec=<N>`: human turn duration in seconds (pause-adjusted).
+  - `nc=1`: turn completed without earning a card.
+  - `fin=cap|elim|1`: 100% deterministic finisher triggered (`cap` = capital capture, `elim` = full elimination, `1` = generic 100% note).
+- **Blitz attack (`A`):** `A0 1>0 5v3=4@p=84` / `A1 4>5 8v4=5@p=89,conf=91` — `@p=` Balanced Blitz win probability (%), `@conf=` bot policy top-move probability (%).
+- **Bot fortify (`f`):** `f1 4>7 12@ev=58.2>44.1,conf=63` — `@ev=before>after` bot's own next-turn win % before vs after the fortify (catches self-sabotaging fortifies), `@conf=` bot policy probability (%).
+- **Bot deploy / roll (`r`, `S`, `O`):** `@conf=<pct>` bot policy top-move probability (%).
+- **Slow-roll attack (`S`):** `S1 4>5 6v4=3@tp=78,bp=72,sw=4v2,conf=88` — true-dice %, Blitz %, switch point, and policy confidence.
+- **Timeout (`p`, `r`, `x`):** `@to=1` — auto-placed/traded due to turn timer expiring.
+- **Future keys:** unknown `@k=v` keys are preserved in `meta` and safely ignored by older decoders.
 
 ---
 

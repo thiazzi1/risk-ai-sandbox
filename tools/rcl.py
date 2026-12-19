@@ -398,8 +398,26 @@ def encode(game: dict[str, Any], raw_log: str, names: list[str], eval_map: dict[
     elif isinstance(game.get("bz"), list):
         bz = list(game["bz"])
 
+    TURN_KEYS = ("tr", "inc", "bon", "cb", "ev", "sec", "nc", "fin")
+
+    def merge_turn_meta(ti: int, patch: dict[str, Any]) -> None:
+        if ti < 0 or ti >= len(evs) or not evs[ti].startswith("T"):
+            return
+        tbody, tmeta = split_meta(evs[ti])
+        combined = dict(tmeta or {})
+        combined.update(patch)
+        ordered: dict[str, Any] = {}
+        for k in TURN_KEYS:
+            if k in combined and combined[k] is not None and combined[k] != "":
+                ordered[k] = combined[k]
+        for k, v in combined.items():
+            if k not in TURN_KEYS and v is not None and v != "":
+                ordered[k] = v
+        evs[ti] = f"{tbody}{fmt_meta(ordered)}"
+
     sim = SimState(N, bz)
     evs: list[str] = []
+    last_turn_idx = -1
 
     for raw in str(raw_log or "").splitlines():
         s = raw.strip()
@@ -408,13 +426,23 @@ def encode(game: dict[str, Any], raw_log: str, names: list[str], eval_map: dict[
         if s.startswith("Each capital gives its holder "):
             continue
 
-        m = re.match(r"^TURN\s+(\d+),\s*(.+)$", s)
+        m = re.match(r"^TURN\s+(\d+),\s*(.+?)(?:\s+\(([^)]+)\))?$", s)
         if m:
             tn = int(m.group(1))
             p = 0 if m.group(2).strip() == "YOU" else 1
-            meta = {"ev": eval_map[tn]} if (eval_map and tn in eval_map) else None
-            tok = f"T{tn} {p}{fmt_meta(meta)}"
+            meta: dict[str, Any] = {}
+            if eval_map and tn in eval_map:
+                meta["ev"] = eval_map[tn]
+            if m.group(3):
+                for part in m.group(3).split(","):
+                    pt = part.strip()
+                    if (sm := re.match(r"^(\d+)s$", pt)):
+                        meta["sec"] = sm.group(1)
+                    elif pt == "no card":
+                        meta["nc"] = "1"
+            tok = f"T{tn} {p}{fmt_meta(meta or None)}"
             sim.apply_token(tok)
+            last_turn_idx = len(evs)
             evs.append(tok)
             continue
 
@@ -426,22 +454,16 @@ def encode(game: dict[str, Any], raw_log: str, names: list[str], eval_map: dict[
                     evs.append(sim.encode_board())
                 continue
 
-        if (m := re.match(r"^Troops:\s*you\s+(\d+),\s*.+?\s+(\d+)\s*·\s*Income:\s*you\s*\+(\d+),\s*.+?\s*\+(\d+)(?:\s*·\s*Eval:\s*.+?\s+([0-9.]+)%\s*\(you\s+[0-9.]+%\))?$", s)):
-            ti = len(evs) - 1
-            if ti >= 0 and evs[ti].startswith("B"):
-                ti -= 1
-            if ti >= 0 and evs[ti].startswith("T"):
-                tbody, tmeta = split_meta(evs[ti])
-                prev = tmeta or {}
-                meta: dict[str, Any] = {"tr": f"{m.group(1)}/{m.group(2)}", "inc": f"{m.group(3)}/{m.group(4)}"}
-                if m.group(5) is not None:
-                    meta["ev"] = m.group(5)
-                elif "ev" in prev:
-                    meta["ev"] = prev["ev"]
-                for k, v in prev.items():
-                    if k not in ("tr", "inc", "ev"):
-                        meta[k] = v
-                evs[ti] = f"{tbody}{fmt_meta(meta)}"
+        if (m := re.match(r"^Troops:\s*you\s+(\d+),\s*.+?\s+(\d+)\s*·\s*Income:\s*you\s*\+(\d+)(?:\s*\(\+(\d+)\s+bon\))?,\s*.+?\s*\+(\d+)(?:\s*\(\+(\d+)\s+bon\))?(?:\s*·\s*Eval:\s*.+?\s+([0-9.]+)%\s*\(you\s+[0-9.]+%\))?(?:\s*·\s*No-card:\s*you\s+(\d+),\s*.+?\s+(\d+))?$", s)):
+            if last_turn_idx >= 0:
+                patch: dict[str, Any] = {"tr": f"{m.group(1)}/{m.group(2)}", "inc": f"{m.group(3)}/{m.group(5)}"}
+                if m.group(4) is not None or m.group(6) is not None:
+                    patch["bon"] = f"{m.group(4) or '0'}/{m.group(6) or '0'}"
+                if m.group(7) is not None:
+                    patch["ev"] = m.group(7)
+                if m.group(8) is not None and m.group(9) is not None:
+                    patch["cb"] = f"{m.group(8)}/{m.group(9)}"
+                merge_turn_meta(last_turn_idx, patch)
                 continue
 
         if re.match(r"^(?:You move|.+\s+moves)\s+first\.", s):
@@ -476,6 +498,16 @@ def encode(game: dict[str, Any], raw_log: str, names: list[str], eval_map: dict[
             p, body = 1, strip_bot_prefix(s[6:], bot)
 
         if p >= 0:
+            conf_val = None
+            if (cm := re.search(r"\s*\[conf\s+(\d+)%\]$", body)):
+                conf_val = cm.group(1)
+                body = body[: cm.start()]
+
+            if p == 1 and last_turn_idx >= 0 and (m := re.match(r"^sees a 100%\s+(capital win|elimination|chance to win)\s+this turn and goes for it\.$", body)):
+                fin_code = "cap" if m.group(1) == "capital win" else "elim" if m.group(1) == "elimination" else "1"
+                merge_turn_meta(last_turn_idx, {"fin": fin_code})
+                continue
+
             tok = None
             if (m := re.match(r"^(?:pick|picks)\s+(.+)\.$", body)) and m.group(1) in by_name:
                 tok = f"d{p} {by_name[m.group(1)]}"
@@ -495,24 +527,24 @@ def encode(game: dict[str, Any], raw_log: str, names: list[str], eval_map: dict[
                     tok = f"r{p} " + ",".join(f"{i}+{n}" for i, n in pairs)
             elif (m := re.match(r"^Your\s+(\d+)\s+undeployed troops go on\s+(.+)\.$", body)) and m.group(2) in by_name:
                 tok = f"r{p} {by_name[m.group(2)]}+{m.group(1)}@to=1"
-            elif (m := re.match(r"^(?:attack|attacks)\s+(.+?)\s+from\s+(.+?),\s*(\d+)\s+against\s+(\d+):\s*(?:you take it|takes it)\s+with\s+(\d+)\s+left\.$", body)):
+            elif (m := re.match(r"^(?:attack|attacks)\s+(.+?)\s+from\s+(.+?),\s*(\d+)\s+against\s+(\d+)(?:\s*\[(\d+)%\])?:\s*(?:you take it|takes it)\s+with\s+(\d+)\s+left\.$", body)):
                 w, f = by_name.get(m.group(1)), by_name.get(m.group(2))
                 if w is not None and f is not None:
-                    tok = f"A{p} {f}>{w} {m.group(3)}v{m.group(4)}={m.group(5)}"
-            elif (m := re.match(r"^(?:attack|attacks)\s+(.+?)\s+from\s+(.+?),\s*(\d+)\s+against\s+(\d+):\s*(?:the attack fails|fails),\s*and\s+(.+?)\s+holds with\s+(\d+)\.$", body)):
+                    tok = f"A{p} {f}>{w} {m.group(3)}v{m.group(4)}={m.group(6)}" + (f"@p={m.group(5)}" if m.group(5) is not None else "")
+            elif (m := re.match(r"^(?:attack|attacks)\s+(.+?)\s+from\s+(.+?),\s*(\d+)\s+against\s+(\d+)(?:\s*\[(\d+)%\])?:\s*(?:the attack fails|fails),\s*and\s+(.+?)\s+holds with\s+(\d+)\.$", body)):
                 w, f = by_name.get(m.group(1)), by_name.get(m.group(2))
                 if w is not None and f is not None:
-                    tok = f"A{p} {f}>{w} {m.group(3)}v{m.group(4)}x{m.group(6)}"
+                    tok = f"A{p} {f}>{w} {m.group(3)}v{m.group(4)}x{m.group(7)}" + (f"@p={m.group(5)}" if m.group(5) is not None else "")
             elif (m := re.match(r"^slow-rolls\s+(.+?)\s+from\s+(.+?),\s*(\d+)\s+against\s+(\d+)\s+\(true dice,\s*(\d+)%\s+against Blitz\s+(\d+)%(?:;\s*once it was\s+(\d+)\s+against\s+(\d+),[^)]+)?\):\s*(.+)\.$", body)):
                 w, f = by_name.get(m.group(1)), by_name.get(m.group(2))
                 if w is not None and f is not None:
-                    meta = {"tp": m.group(5), "bp": m.group(6)}
+                    smeta = {"tp": m.group(5), "bp": m.group(6)}
                     if m.group(7):
-                        meta["sw"] = f"{m.group(7)}v{m.group(8)}"
+                        smeta["sw"] = f"{m.group(7)}v{m.group(8)}"
                     if (mw := re.match(r"^takes it with\s+(\d+)\s+left$", m.group(9))):
-                        tok = f"S{p} {f}>{w} {m.group(3)}v{m.group(4)}={mw.group(1)}{fmt_meta(meta)}"
+                        tok = f"S{p} {f}>{w} {m.group(3)}v{m.group(4)}={mw.group(1)}{fmt_meta(smeta)}"
                     elif (mf := re.match(r"^fails,\s*and\s+.+?\s+holds with\s+(\d+)$", m.group(9))):
-                        tok = f"S{p} {f}>{w} {m.group(3)}v{m.group(4)}x{mf.group(1)}{fmt_meta(meta)}"
+                        tok = f"S{p} {f}>{w} {m.group(3)}v{m.group(4)}x{mf.group(1)}{fmt_meta(smeta)}"
             elif (m := re.match(r"^rolls once on\s+(.+?)\s+from\s+(.+?),\s*(\d+)\s+against\s+(\d+):\s*now\s+(\d+)\s+against\s+(\d+)\.$", body)):
                 w, f = by_name.get(m.group(1)), by_name.get(m.group(2))
                 if w is not None and f is not None:
@@ -533,10 +565,10 @@ def encode(game: dict[str, Any], raw_log: str, names: list[str], eval_map: dict[
                 w, f = by_name.get(m.group(2)), by_name.get(m.group(4))
                 if w is not None and f is not None:
                     tok = f"m{p} {f}>{w} {m.group(1)}:{m.group(3)}"
-            elif (m := re.match(r"^(?:fortify|fortifies)\s+(\d+)\s+from\s+(.+?)\s+to\s+(.+)\.$", body)):
+            elif (m := re.match(r"^(?:fortify|fortifies)\s+(\d+)\s+from\s+(.+?)\s+to\s+(.+?)(?:\s+\(eval\s+([0-9.]+)%\s*(?:→|->)\s*([0-9.]+)%\))?\.$", body)):
                 f, w = by_name.get(m.group(2)), by_name.get(m.group(3))
                 if f is not None and w is not None:
-                    tok = f"f{p} {f}>{w} {m.group(1)}"
+                    tok = f"f{p} {f}>{w} {m.group(1)}" + (f"@ev={m.group(4)}>{m.group(5)}" if m.group(4) is not None else "")
             elif body == "earn a card: Wild.":
                 tok = "k0 W"
             elif (m := re.match(r"^earn a card:\s*(Infantry|Cavalry|Artillery),\s*(.+)\.$", body)) and m.group(2) in by_name:
@@ -558,6 +590,11 @@ def encode(game: dict[str, Any], raw_log: str, names: list[str], eval_map: dict[
                 tok = f"u{p} {esc_text(m.group(1))}"
 
             if tok:
+                if conf_val is not None:
+                    tbody, tmeta = split_meta(tok)
+                    m2 = dict(tmeta or {})
+                    m2["conf"] = conf_val
+                    tok = f"{tbody}{fmt_meta(m2)}"
                 sim.apply_token(tok)
                 evs.append(tok)
             else:
@@ -636,8 +673,10 @@ def decode(rec: dict[str, Any], names: list[str]) -> str:
         first_line += " Blizzards on " + " and ".join(nm(i) for i in rec["bz"]) + "."
     out.append(first_line)
 
+    bot_pre = "Seer: " if bot in ("Seer", "Seer Bot") else f"Seer: {bot} "
+
     def fmt_turn_stat(meta: dict[str, Any] | None) -> str | None:
-        if not meta or not any(k in meta for k in ("tr", "inc", "ev")):
+        if not meta or not any(k in meta for k in ("tr", "inc", "ev", "cb")):
             return None
         parts = []
         if "tr" in meta:
@@ -645,17 +684,35 @@ def decode(rec: dict[str, Any], names: list[str]) -> str:
             parts.append(f"Troops: you {a}, {bot} {b}")
         if "inc" in meta:
             a, b = str(meta["inc"]).split("/")
-            parts.append(f"Income: you +{a}, {bot} +{b}")
+            ba, bb = str(meta["bon"]).split("/") if "bon" in meta else ("0", "0")
+            a_bon = f" (+{ba} bon)" if int(ba) else ""
+            b_bon = f" (+{bb} bon)" if int(bb) else ""
+            parts.append(f"Income: you +{a}{a_bon}, {bot} +{b}{b_bon}")
         if "ev" in meta:
             ev = float(meta["ev"])
             y_ev = round(100.0 - ev, 1)
             y_s = f"{y_ev:g}" if y_ev == int(y_ev) else f"{y_ev:.1f}"
             parts.append(f"Eval: {bot} {meta['ev']}% (you {y_s}%)")
+        if "cb" in meta:
+            a, b = str(meta["cb"]).split("/")
+            parts.append(f"No-card: you {a}, {bot} {b}")
         return " · ".join(parts)
+
+    def fmt_turn_fin(meta: dict[str, Any] | None) -> str | None:
+        if not meta or "fin" not in meta:
+            return None
+        f = meta["fin"]
+        lbl = "capital win" if f == "cap" else "elimination" if f == "elim" else "chance to win"
+        return f"{bot_pre}sees a 100% {lbl} this turn and goes for it."
 
     tokens = split_events(rec.get("ev", ""))
     pending_board = False
-    pending_stat: str | None = None
+    pending_post: list[str] = []
+
+    def flush_post() -> None:
+        if pending_post:
+            out.extend(pending_post)
+            pending_post.clear()
 
     for ti, tok in enumerate(tokens):
         body, meta = split_meta(tok)
@@ -663,32 +720,41 @@ def decode(rec: dict[str, Any], names: list[str]) -> str:
             continue
         c = body[0]
         if c == "T":
+            flush_post()
             m = re.match(r"^T(\d+)\s+([01])$", body)
             if m:
                 sim.apply_token(tok)
-                out.extend(["", f"TURN {m.group(1)}, {'YOU' if m.group(2) == '0' else bot.upper()}"])
+                tps = []
+                if meta and "sec" in meta:
+                    tps.append(f"{meta['sec']}s")
+                if meta and meta.get("nc"):
+                    tps.append("no card")
+                tsuf = f" ({', '.join(tps)})" if tps else ""
+                out.extend(["", f"TURN {m.group(1)}, {'YOU' if m.group(2) == '0' else bot.upper()}{tsuf}"])
+                post = []
                 stat_line = fmt_turn_stat(meta)
+                if stat_line:
+                    post.append(stat_line)
+                fin_line = fmt_turn_fin(meta)
+                if fin_line:
+                    post.append(fin_line)
                 if ti + 1 < len(tokens) and tokens[ti + 1].startswith("B"):
                     pending_board = True
-                    pending_stat = stat_line
+                    pending_post = post
                 else:
                     if sim.initialized:
                         out.append(format_board(sim, names, is_caps))
-                    if stat_line:
-                        out.append(stat_line)
+                    if post:
+                        out.extend(post)
             continue
         if c == "B":
             sim.apply_token(tok)
             if pending_board or ti == len(tokens) - 1:
                 out.append(format_board(sim, names, is_caps))
-                if pending_stat:
-                    out.append(pending_stat)
-                    pending_stat = None
+                flush_post()
                 pending_board = False
             continue
-        if pending_stat:
-            out.append(pending_stat)
-            pending_stat = None
+        flush_post()
         pending_board = False
 
         if c == "!":
@@ -712,7 +778,7 @@ def decode(rec: dict[str, Any], names: list[str]) -> str:
             continue
 
         p = 0 if body[1] == "0" else 1
-        pre = "You: " if p == 0 else ("Seer: " if bot in ("Seer", "Seer Bot") else f"Seer: {bot} ")
+        pre = "You: " if p == 0 else bot_pre
         line = None
 
         if c == "d" and (m := re.match(r"^d[01](\*?)\s+(\d+)$", body)):
@@ -766,7 +832,11 @@ def decode(rec: dict[str, Any], names: list[str]) -> str:
             elif (m := re.match(r"^m[01]\s+(\d+)>(\d+)\s+(\d+):(\d+)$", body)):
                 line = ("You: move " if p == 0 else f"{pre}moves ") + f"{m.group(3)} into {nm(int(m.group(2)))}, leaving {m.group(4)} on {nm(int(m.group(1)))}."
         elif c == "f" and (m := re.match(r"^f[01]\s+(\d+)>(\d+)\s+(\d+)$", body)):
-            line = ("You: fortify " if p == 0 else f"{pre}fortifies ") + f"{m.group(3)} from {nm(int(m.group(1)))} to {nm(int(m.group(2)))}."
+            ev_note = ""
+            if meta and "ev" in meta and ">" in str(meta["ev"]):
+                ea, eb = str(meta["ev"]).split(">", 1)
+                ev_note = f" (eval {ea}% → {eb}%)"
+            line = ("You: fortify " if p == 0 else f"{pre}fortifies ") + f"{m.group(3)} from {nm(int(m.group(1)))} to {nm(int(m.group(2)))}{ev_note}."
         elif c == "k":
             rest = body[3:]
             if p == 1 and rest.isdigit():
@@ -791,8 +861,11 @@ def decode(rec: dict[str, Any], names: list[str]) -> str:
 
         sim.apply_token(tok)
         if line:
+            if meta and "conf" in meta:
+                line += f" [conf {meta['conf']}%]"
             out.append(line)
 
+    flush_post()
     return "\n".join(out)
 
 
@@ -825,7 +898,7 @@ def file_header(extra: dict[str, Any] | None = None) -> dict[str, Any]:
         "key": {
             "p": "0=You,1=Bot,-=Sys",
             "ev": "T=turn,B=boardSync(+You/-Bot/0Bliz|c0,c1,tv[|cp0,cp1]),d=draft,p=place,c=cap,r=deploy,A=blitz(=rem win/xrem fail),S=slowRoll,O=oneRoll,m=moveIn,f=fortify,k=card,x=trade(-=hold),u=undo,v=eval,W=win,!=note",
-            "ext": "@k=v optional per-event metadata (e.g. @tr=42/38,inc=7/6,ev=54.2,@p=87,@tp=72,bp=68,sw=4v2)",
+            "ext": "@k=v optional per-event metadata (T:@tr,@inc,@bon,@cb,@ev,@sec,@nc=1,@fin=cap|elim; A:@p=blitz%,@conf; f:@ev=pre>post,@conf; S:@tp,@bp,@sw)",
         },
     }
     if extra:
@@ -950,8 +1023,18 @@ def cmd_replay(args: argparse.Namespace) -> None:
         extra = ""
         if "inc" in meta:
             extra += f" inc={meta['inc']}"
+        if "bon" in meta:
+            extra += f" bon={meta['bon']}"
         if "ev" in meta:
             extra += f" ev={meta['ev']}%"
+        if "cb" in meta:
+            extra += f" cb={meta['cb']}"
+        if "sec" in meta:
+            extra += f" {meta['sec']}s"
+        if meta.get("nc"):
+            extra += " nc"
+        if "fin" in meta:
+            extra += f" fin={meta['fin']}"
         print(f"T{fr['turn']:2d} cur={fr['cur']} | You {you_n}t/{you_tr}tr vs Bot {bot_n}t/{bot_tr}tr{extra} | cards={fr['cards']} tv={fr['tv']} cap={fr['cap']} | {fr['tok']}")
 
 
@@ -985,8 +1068,18 @@ def cmd_positions(args: argparse.Namespace) -> None:
                 meta = fr.get("meta") or {}
                 if "inc" in meta and "/" in str(meta["inc"]):
                     row["inc"] = [int(x) for x in str(meta["inc"]).split("/", 1)]
+                if "bon" in meta and "/" in str(meta["bon"]):
+                    row["bon"] = [int(x) for x in str(meta["bon"]).split("/", 1)]
+                if "cb" in meta and "/" in str(meta["cb"]):
+                    row["cb"] = [int(x) for x in str(meta["cb"]).split("/", 1)]
                 if "ev" in meta:
                     row["ev"] = float(meta["ev"])
+                if "sec" in meta:
+                    row["sec"] = int(meta["sec"])
+                if meta.get("nc"):
+                    row["nc"] = True
+                if "fin" in meta:
+                    row["fin"] = meta["fin"]
                 f.write(json.dumps(row, separators=(",", ":")) + "\n")
                 count += 1
     print(f"Exported {count} turn-start positions -> {args.out}")

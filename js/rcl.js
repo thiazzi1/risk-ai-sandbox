@@ -338,8 +338,20 @@
       bz = game.bz.slice();
     }
 
+    const TURN_KEYS = ['tr', 'inc', 'bon', 'cb', 'ev', 'sec', 'nc', 'fin'];
+    const mergeTurnMeta = (ti, patch) => {
+      if (ti < 0 || !evs[ti] || evs[ti][0] !== 'T') return;
+      const parsed = splitMeta(evs[ti]);
+      const combined = Object.assign({}, parsed.meta || {}, patch);
+      const ordered = {};
+      for (const k of TURN_KEYS) if (combined[k] !== undefined && combined[k] !== null && combined[k] !== '') ordered[k] = combined[k];
+      for (const k of Object.keys(combined)) if (!TURN_KEYS.includes(k) && combined[k] !== undefined && combined[k] !== null && combined[k] !== '') ordered[k] = combined[k];
+      evs[ti] = parsed.body + fmtMeta(ordered);
+    };
+
     const sim = makeSim(N, bz);
     const evs = [];
+    let lastTurnIdx = -1;
     const lines = String(rawLog || '').split(/\r?\n/);
 
     for (let li = 0; li < lines.length; li++) {
@@ -349,14 +361,24 @@
       if (s === 'Play Seer Bot battle log' || s === 'Risk AI Sandbox battle log') continue;
       if (s.startsWith('Each capital gives its holder ')) continue;
 
-      // Turn header: TURN 1, YOU / TURN 2, KAPPA SW11G
-      let m = /^TURN\s+(\d+),\s*(.+)$/.exec(s);
+      // Turn header: TURN 1, YOU [(14s, no card)] / TURN 2, KAPPA SW11G [(no card)]
+      let m = /^TURN\s+(\d+),\s*(.+?)(?:\s+\(([^)]+)\))?$/.exec(s);
       if (m) {
         const tn = +m[1];
         const p = m[2].trim() === 'YOU' ? 0 : 1;
-        const meta = (evalMap && evalMap[tn] !== undefined) ? { ev: evalMap[tn] } : null;
+        const meta = {};
+        if (evalMap && evalMap[tn] !== undefined) meta.ev = evalMap[tn];
+        if (m[3]) {
+          for (const part of m[3].split(',')) {
+            const pt = part.trim();
+            const sm = /^(\d+)s$/.exec(pt);
+            if (sm) meta.sec = sm[1];
+            else if (pt === 'no card') meta.nc = '1';
+          }
+        }
         const tok = 'T' + tn + ' ' + p + fmtMeta(meta);
         applyTokenToSim(sim, tok);
+        lastTurnIdx = evs.length;
         evs.push(tok);
         continue;
       }
@@ -373,19 +395,14 @@
         }
       }
 
-      // Turn summary line ("Troops: you 42, Bot 38 · Income: you +7, Bot +6 [· Eval: Bot 57.3% (you 42.7%)]")
-      // Absorbed into the preceding T token as @tr=42/38,inc=7/6[,ev=57.3] for compact storage.
-      if ((m = /^Troops:\s*you\s+(\d+),\s*.+?\s+(\d+)\s*·\s*Income:\s*you\s*\+(\d+),\s*.+?\s*\+(\d+)(?:\s*·\s*Eval:\s*.+?\s+([0-9.]+)%\s*\(you\s+[0-9.]+%\))?$/.exec(s))) {
-        let ti = evs.length - 1;
-        if (ti >= 0 && evs[ti][0] === 'B') ti--;
-        if (ti >= 0 && evs[ti][0] === 'T') {
-          const parsed = splitMeta(evs[ti]);
-          const prev = parsed.meta || {};
-          const meta = { tr: m[1] + '/' + m[2], inc: m[3] + '/' + m[4] };
-          if (m[5] !== undefined) meta.ev = m[5];
-          else if (prev.ev !== undefined) meta.ev = prev.ev;
-          for (const k of Object.keys(prev)) if (k !== 'tr' && k !== 'inc' && k !== 'ev') meta[k] = prev[k];
-          evs[ti] = parsed.body + fmtMeta(meta);
+      // Turn summary line ("Troops: you 42, Bot 38 · Income: you +7 (+3 bon), Bot +6 [· Eval: Bot 57.3% (you 42.7%)] [· No-card: you 2, Bot 0]")
+      if ((m = /^Troops:\s*you\s+(\d+),\s*.+?\s+(\d+)\s*·\s*Income:\s*you\s*\+(\d+)(?:\s*\(\+(\d+)\s+bon\))?,\s*.+?\s*\+(\d+)(?:\s*\(\+(\d+)\s+bon\))?(?:\s*·\s*Eval:\s*.+?\s+([0-9.]+)%\s*\(you\s+[0-9.]+%\))?(?:\s*·\s*No-card:\s*you\s+(\d+),\s*.+?\s+(\d+))?$/.exec(s))) {
+        if (lastTurnIdx >= 0) {
+          const patch = { tr: m[1] + '/' + m[2], inc: m[3] + '/' + m[5] };
+          if (m[4] !== undefined || m[6] !== undefined) patch.bon = (m[4] || '0') + '/' + (m[6] || '0');
+          if (m[7] !== undefined) patch.ev = m[7];
+          if (m[8] !== undefined && m[9] !== undefined) patch.cb = m[8] + '/' + m[9];
+          mergeTurnMeta(lastTurnIdx, patch);
           continue;
         }
       }
@@ -416,6 +433,16 @@
       else if (s.startsWith('Seer: ')) { p = 1; body = stripBotPrefix(s.slice(6), bot); }
 
       if (p >= 0) {
+        let confVal = null;
+        const cm = /\s*\[conf\s+(\d+)%\]$/.exec(body);
+        if (cm) { confVal = cm[1]; body = body.slice(0, cm.index); }
+
+        // 100% finisher note: absorb onto current turn's T token as @fin=cap|elim|1
+        if (p === 1 && lastTurnIdx >= 0 && (m = /^sees a 100%\s+(capital win|elimination|chance to win)\s+this turn and goes for it\.$/.exec(body))) {
+          mergeTurnMeta(lastTurnIdx, { fin: m[1] === 'capital win' ? 'cap' : m[1] === 'elimination' ? 'elim' : '1' });
+          continue;
+        }
+
         let tok = null;
 
         // Draft pick
@@ -442,13 +469,13 @@
         } else if ((m = /^Your\s+(\d+)\s+undeployed troops go on\s+(.+)\.$/.exec(body)) && byName.has(m[2])) {
           tok = 'r' + p + ' ' + byName.get(m[2]) + '+' + m[1] + '@to=1';
         }
-        // Blitz attack
-        else if ((m = /^(?:attack|attacks)\s+(.+?)\s+from\s+(.+?),\s*(\d+)\s+against\s+(\d+):\s*(?:you take it|takes it)\s+with\s+(\d+)\s+left\.$/.exec(body))) {
+        // Blitz attack (with optional [89%] Balanced Blitz odds)
+        else if ((m = /^(?:attack|attacks)\s+(.+?)\s+from\s+(.+?),\s*(\d+)\s+against\s+(\d+)(?:\s*\[(\d+)%\])?:\s*(?:you take it|takes it)\s+with\s+(\d+)\s+left\.$/.exec(body))) {
           const w = byName.get(m[1]), f = byName.get(m[2]);
-          if (w !== undefined && f !== undefined) tok = 'A' + p + ' ' + f + '>' + w + ' ' + m[3] + 'v' + m[4] + '=' + m[5];
-        } else if ((m = /^(?:attack|attacks)\s+(.+?)\s+from\s+(.+?),\s*(\d+)\s+against\s+(\d+):\s*(?:the attack fails|fails),\s*and\s+(.+?)\s+holds with\s+(\d+)\.$/.exec(body))) {
+          if (w !== undefined && f !== undefined) tok = 'A' + p + ' ' + f + '>' + w + ' ' + m[3] + 'v' + m[4] + '=' + m[6] + (m[5] !== undefined ? '@p=' + m[5] : '');
+        } else if ((m = /^(?:attack|attacks)\s+(.+?)\s+from\s+(.+?),\s*(\d+)\s+against\s+(\d+)(?:\s*\[(\d+)%\])?:\s*(?:the attack fails|fails),\s*and\s+(.+?)\s+holds with\s+(\d+)\.$/.exec(body))) {
           const w = byName.get(m[1]), f = byName.get(m[2]);
-          if (w !== undefined && f !== undefined) tok = 'A' + p + ' ' + f + '>' + w + ' ' + m[3] + 'v' + m[4] + 'x' + m[6];
+          if (w !== undefined && f !== undefined) tok = 'A' + p + ' ' + f + '>' + w + ' ' + m[3] + 'v' + m[4] + 'x' + m[7] + (m[5] !== undefined ? '@p=' + m[5] : '');
         }
         // Slow-roll attack (with optional true/blitz % and switch point)
         else if ((m = /^slow-rolls\s+(.+?)\s+from\s+(.+?),\s*(\d+)\s+against\s+(\d+)\s+\(true dice,\s*(\d+)%\s+against Blitz\s+(\d+)%(?:;\s*once it was\s+(\d+)\s+against\s+(\d+),[^)]+)?\):\s*(.+)\.$/.exec(body))) {
@@ -483,10 +510,10 @@
           const w = byName.get(m[2]), f = byName.get(m[4]);
           if (w !== undefined && f !== undefined) tok = 'm' + p + ' ' + f + '>' + w + ' ' + m[1] + ':' + m[3];
         }
-        // Fortify
-        else if ((m = /^(?:fortify|fortifies)\s+(\d+)\s+from\s+(.+?)\s+to\s+(.+)\.$/.exec(body))) {
+        // Fortify (with optional pre/post bot eval delta)
+        else if ((m = /^(?:fortify|fortifies)\s+(\d+)\s+from\s+(.+?)\s+to\s+(.+?)(?:\s+\(eval\s+([0-9.]+)%\s*(?:→|->)\s*([0-9.]+)%\))?\.$/.exec(body))) {
           const f = byName.get(m[2]), w = byName.get(m[3]);
-          if (f !== undefined && w !== undefined) tok = 'f' + p + ' ' + f + '>' + w + ' ' + m[1];
+          if (f !== undefined && w !== undefined) tok = 'f' + p + ' ' + f + '>' + w + ' ' + m[1] + (m[4] !== undefined ? '@ev=' + m[4] + '>' + m[5] : '');
         }
         // Cards earned
         else if ((m = /^earn a card:\s*Wild\.$/.exec(body))) {
@@ -513,6 +540,10 @@
         }
 
         if (tok) {
+          if (confVal !== null) {
+            const parsed = splitMeta(tok);
+            tok = parsed.body + fmtMeta(Object.assign({}, parsed.meta || {}, { conf: confVal }));
+          }
           applyTokenToSim(sim, tok);
           evs.push(tok);
           continue;
@@ -588,17 +619,29 @@
     if (rec.bz && rec.bz.length) firstLine += ' Blizzards on ' + rec.bz.map(nm).join(' and ') + '.';
     out.push(firstLine);
 
+    const botPre = 'Seer: ' + (bot === 'Seer' || bot === 'Seer Bot' ? '' : bot + ' ');
     const fmtTurnStat = meta => {
-      if (!meta || (meta.tr === undefined && meta.inc === undefined && meta.ev === undefined)) return null;
+      if (!meta || (meta.tr === undefined && meta.inc === undefined && meta.ev === undefined && meta.cb === undefined)) return null;
       const parts = [];
       if (meta.tr !== undefined) { const [a, b] = String(meta.tr).split('/'); parts.push('Troops: you ' + a + ', ' + bot + ' ' + b); }
-      if (meta.inc !== undefined) { const [a, b] = String(meta.inc).split('/'); parts.push('Income: you +' + a + ', ' + bot + ' +' + b); }
+      if (meta.inc !== undefined) {
+        const [a, b] = String(meta.inc).split('/');
+        const [ba, bb] = meta.bon !== undefined ? String(meta.bon).split('/') : ['0', '0'];
+        parts.push('Income: you +' + a + (+ba ? ' (+' + ba + ' bon)' : '') + ', ' + bot + ' +' + b + (+bb ? ' (+' + bb + ' bon)' : ''));
+      }
       if (meta.ev !== undefined) { const ev = +meta.ev, yEv = +(100 - ev).toFixed(1); parts.push('Eval: ' + bot + ' ' + meta.ev + '% (you ' + yEv + '%)'); }
+      if (meta.cb !== undefined) { const [a, b] = String(meta.cb).split('/'); parts.push('No-card: you ' + a + ', ' + bot + ' ' + b); }
       return parts.join(' · ');
+    };
+    const fmtTurnFin = meta => {
+      if (!meta || meta.fin === undefined) return null;
+      const lbl = meta.fin === 'cap' ? 'capital win' : meta.fin === 'elim' ? 'elimination' : 'chance to win';
+      return botPre + 'sees a 100% ' + lbl + ' this turn and goes for it.';
     };
 
     const tokens = splitEvents(rec.ev);
-    let pendingBoardAfterTurn = false, pendingTurnStat = null;
+    let pendingBoardAfterTurn = false, pendingPostTurn = [];
+    const flushPostTurn = () => { if (pendingPostTurn.length) { out.push(...pendingPostTurn); pendingPostTurn = []; } };
 
     for (let ti = 0; ti < tokens.length; ti++) {
       const tok = tokens[ti];
@@ -606,17 +649,25 @@
       const c = body[0];
 
       if (c === 'T') {
+        flushPostTurn();
         const m = /^T(\d+)\s+([01])$/.exec(body);
         if (m) {
           applyTokenToSim(sim, tok);
-          out.push('', 'TURN ' + m[1] + ', ' + (m[2] === '0' ? 'YOU' : bot.toUpperCase()));
+          const tps = [];
+          if (meta && meta.sec !== undefined) tps.push(meta.sec + 's');
+          if (meta && meta.nc) tps.push('no card');
+          out.push('', 'TURN ' + m[1] + ', ' + (m[2] === '0' ? 'YOU' : bot.toUpperCase()) + (tps.length ? ' (' + tps.join(', ') + ')' : ''));
+          const post = [];
           const statLine = fmtTurnStat(meta);
-          // If the very next token is a B sync, let B emit the board line first, then statLine!
+          if (statLine) post.push(statLine);
+          const finLine = fmtTurnFin(meta);
+          if (finLine) post.push(finLine);
+          // If the very next token is a B sync, let B emit the board line first, then post-turn lines!
           const nextTok = tokens[ti + 1];
-          if (nextTok && nextTok[0] === 'B') { pendingBoardAfterTurn = true; pendingTurnStat = statLine; }
+          if (nextTok && nextTok[0] === 'B') { pendingBoardAfterTurn = true; pendingPostTurn = post; }
           else {
             if (sim.initialized) out.push(formatBoard(sim, names, isCaps));
-            if (statLine) out.push(statLine);
+            if (post.length) out.push(...post);
           }
         }
         continue;
@@ -625,12 +676,12 @@
         applyTokenToSim(sim, tok);
         if (pendingBoardAfterTurn || ti === tokens.length - 1) {
           out.push(formatBoard(sim, names, isCaps));
-          if (pendingTurnStat) { out.push(pendingTurnStat); pendingTurnStat = null; }
+          flushPostTurn();
           pendingBoardAfterTurn = false;
         }
         continue;
       }
-      if (pendingTurnStat) { out.push(pendingTurnStat); pendingTurnStat = null; }
+      flushPostTurn();
       pendingBoardAfterTurn = false;
 
       if (c === '!') {
@@ -654,7 +705,7 @@
       }
 
       const p = body[1] === '0' ? 0 : 1;
-      const pre = p === 0 ? 'You: ' : 'Seer: ' + (bot === 'Seer' || bot === 'Seer Bot' ? '' : bot + ' ');
+      const pre = p === 0 ? 'You: ' : botPre;
       let line = null, m;
 
       if (c === 'd') {
@@ -707,7 +758,14 @@
         }
       } else if (c === 'f') {
         m = /^f[01]\s+(\d+)>(\d+)\s+(\d+)$/.exec(body);
-        if (m) line = (p === 0 ? 'You: fortify ' : pre + 'fortifies ') + m[3] + ' from ' + nm(+m[1]) + ' to ' + nm(+m[2]) + '.';
+        if (m) {
+          let evNote = '';
+          if (meta && meta.ev !== undefined && String(meta.ev).includes('>')) {
+            const [ea, eb] = String(meta.ev).split('>');
+            evNote = ' (eval ' + ea + '% → ' + eb + '%)';
+          }
+          line = (p === 0 ? 'You: fortify ' : pre + 'fortifies ') + m[3] + ' from ' + nm(+m[1]) + ' to ' + nm(+m[2]) + evNote + '.';
+        }
       } else if (c === 'k') {
         const rest = body.slice(3);
         if (p === 1 && /^\d+$/.test(rest)) line = pre + 'earns a card. It holds ' + rest + '.';
@@ -729,8 +787,12 @@
       }
 
       applyTokenToSim(sim, tok);
-      if (line) out.push(line);
+      if (line) {
+        if (meta && meta.conf !== undefined) line += ' [conf ' + meta.conf + '%]';
+        out.push(line);
+      }
     }
+    flushPostTurn();
     return out.join('\n');
   }
 
@@ -770,7 +832,7 @@
       key: {
         p: '0=You,1=Bot,-=Sys',
         ev: 'T=turn,B=boardSync(+You/-Bot/0Bliz|c0,c1,tv[|cp0,cp1]),d=draft,p=place,c=cap,r=deploy,A=blitz(=rem win/xrem fail),S=slowRoll,O=oneRoll,m=moveIn,f=fortify,k=card,x=trade(-=hold),u=undo,v=eval,W=win,!=note',
-        ext: '@k=v optional per-event metadata (e.g. @tr=42/38,inc=7/6,ev=54.2,@p=87,@tp=72,bp=68,sw=4v2)'
+        ext: '@k=v optional per-event metadata (T:@tr,@inc,@bon,@cb,@ev,@sec,@nc=1,@fin=cap|elim; A:@p=blitz%,@conf; f:@ev=pre>post,@conf; S:@tp,@bp,@sw)'
       }
     }, extra || {});
   }
