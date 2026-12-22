@@ -429,7 +429,9 @@ function stopPlay(){clearTimeout(timer);stopTurnTimer();setPause(false,true);fra
 function endByMenu(win,restart){if(GAME&&GAME.result==='na'&&ctx&&phase!=='setup'&&phase!=='over'){if(['deploy','attack','fortify'].includes(phase)){settleCapture();}say(-1,win?'You claim victory.':'You resign.');endDiary(win,win?'claimed':'resigned');}
  stopPlay();if(restart)newGame();else quitGame();}
 function quitGame(){REPLAY=[];RPPLAY=false;stopReplayTimer();stopPlay();GAME=null;phase='setup';ctx=null;S=null;log=[];render();}
-$('claimR').onclick=()=>endByMenu(true,true);$('resignR').onclick=()=>endByMenu(false,true);$('claimQ').onclick=()=>endByMenu(true,false);$('resignQ').onclick=()=>endByMenu(false,false);
+// a fresh game with no win or loss: the old one stays in the diary as N/A, which win rates leave out
+function restartNeutral(){if(GAME&&GAME.result==='na'&&ctx&&phase!=='setup'&&phase!=='over')saveGame();stopPlay();newGame();}
+$('neutralR').onclick=restartNeutral;$('claimR').onclick=()=>endByMenu(true,true);$('resignR').onclick=()=>endByMenu(false,true);$('claimQ').onclick=()=>endByMenu(true,false);$('resignQ').onclick=()=>endByMenu(false,false);
 // ----- turn timer: the same time for both sides, on every turn including territory picks and the opening placement. Seer thinks at its
 // normal speed, far inside the limit, so its timer is only shown; the human's turn ends when the ribbon reaches the edge -----
 function startTurnTimer(who){if(!turnMs)return;tWho=who;tLeft=turnMs;tLast=performance.now();tRun=true;$('ribbon').style.background=who===HUMAN?'var(--tblue)':'var(--tred)';tick();}
