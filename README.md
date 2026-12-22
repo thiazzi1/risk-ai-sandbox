@@ -9,7 +9,8 @@ A standalone browser Risk sandbox for playing and testing 1v1 Risk AI bots acros
 - **Brazil (`br`):** `Kappa B3` (Capital Conquest), `Seer C1`, `Seer 6 Lite`
 - **Supermax Prison (`sm`):** `Alpha SM8` (World Domination), `Seer C1`, `Seer 6 Lite`
 - **Mini-Risk (`mr`):** `Zero MR1` (World Domination)
-- **Jules Verne (`mi`) & Castle (`ca`):** `Seer C1`, `Seer 6 Lite`
+- **Jules Verne (`mi`):** `Alpha JV1` (World Domination), `Seer C1`, `Seer 6 Lite`
+- **Castle (`ca`):** `Seer C1`, `Seer 6 Lite`
 
 All games, replays, and move logs are stored locally in each player's browser (`IndexedDB` + `localStorage`) and can be exported via **Menu → Battle diary → Export logs**.
 

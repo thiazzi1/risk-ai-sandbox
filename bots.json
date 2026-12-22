@@ -58,6 +58,17 @@
       "ver": "Kappa FR2 (Capital Conquest, France: Kappa CA2 r40 moved onto France, 70 rounds of stage-1 self-play with shaping rewards, then 20 rounds on the game result alone; gated at 57.7% / 57.5% vs port over 2,000 games each; stop-part-way rolls)"
     },
     {
+      "key": "jv-dom",
+      "name": "Alpha JV1",
+      "map": "mi",
+      "hdr": "weights/jv-dom.json",
+      "bin": "weights/jv-dom.bin",
+      "placeTop": true,
+      "finish": true,
+      "slow": true,
+      "ver": "Alpha JV1 (World Domination, Jules Verne: Alpha SM8 moved onto Jules Verne, 180 rounds of self-play on the game result alone, then 100 with an income-lead reward; best round 70: 77.1% vs the SM8 port and 54.5% vs the result-only version over 4,000 games each; whittles)"
+    },
+    {
       "key": "nnsm8",
       "name": "Alpha SM8",
       "map": "sm",

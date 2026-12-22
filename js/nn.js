@@ -147,7 +147,9 @@ function nnDecide(st){const F=nnFeatures(st);const{h,g}=nnBody(F);const out={val
    return nnCat(h[f],h[w],g,Float32Array.from(base));});
    // 13 Dec (Kappa SW11g): logits = [blitz j ... | stop | one roll j ...]; one roll j = att_pair(z) + att_one(z), only when st.oneOK
    const zs=out.logits,sc=zs.map(z=>nnMlp('att_pair',z)[0]);out.logits=sc.concat([nnLin('att_stop',g)[0]]);
-   if(st.oneOK&&nnHas('att_one'))out.logits=out.logits.concat(zs.map((z,j)=>sc[j]+nnMlp('att_one',z)[0]));}
+   if(st.oneOK&&nnHas('att_one'))out.logits=out.logits.concat(zs.map((z,j)=>sc[j]+nnMlp('att_one',z)[0]));
+   // 22 Dec (Alpha JV1): a whittle head instead: logits = [attack j ... | stop | whittle j ...], offered only with 3+ troops on both sides (sp_engine.py)
+   else if(st.oneOK&&nnHas('att_whittle'))out.logits=out.logits.concat(zs.map((z,j)=>{const[f,w]=st.cand[j];return st.t[f]>=3&&st.t[w]>=3?sc[j]+nnMlp('att_whittle',z)[0]:-Infinity;}));}
  else if(st.kind==='fortify'){if(F.fmt==='a4'||F.fmt==='c1'){out.logits=st.cand.map(([s,w])=>nnMlp('fort_pair',nnCat(h[s],h[w],g,ffOf(s,w)))[0]).concat([nnLin('fort_none',g)[0]]);
    out.amt=s=>Array.from(nnMlp('fort_amt',nnCat(h[s[0]],h[s[1]],g,ffOf(s[0],s[1]))));
    if(NNW.after_w&&st.ctx&&st.cand.length)nnAfterFortify(st,out);}
@@ -240,7 +242,8 @@ function anyFinishPlan(S,p,ctx,R,turn){const capT=capFinishTarget(S,p,turn);if(c
 // a certain capital capture or elimination that needs this turn's trade-in: trade even if the network would hold
 function finishTradeHelps(S,p,ctx,R,turn=0){return finishOn()&&!anyFinishPlan(S,p,ctx,R,turn)&&!!anyFinishPlan(S,p,ctx,R+tradeVal(S.k),turn);}
 function nnTurn(S,p,ctx,rng,extra,first,turn,rec,cards,hist){if(!NNW)throw new Error('neural network weights not loaded');
- const R=income(S,p,ctx)+extra;if(finishOn()){const fp=anyFinishPlan(S,p,ctx,R,turn);if(fp){runFinish(S,p,ctx,rng,fp.plan,rec,fp.target);return;}}const base={p,first,turn,cards:cards||NN_NOCARDS,hist:hist||null};const A4=nnFmt()==='a4';
+ const R=income(S,p,ctx)+extra;if(finishOn()){const fp=anyFinishPlan(S,p,ctx,R,turn);if(fp){runFinish(S,p,ctx,rng,fp.plan,rec,fp.target);return;}}const base={p,first,turn,cards:cards||NN_NOCARDS,hist:hist||null};
+ const A4=nnFmt()==='a4'||nnHas('att_whittle');// deploy in steps and use the 7 fortify sizes, as in training (the Kappa nets still take the older branch)
  if(A4){let left=R;for(let step=0;step<NNB.DEP_STEPS&&left>0;step++){const d=nnDecide({...base,kind:'deploy',o:S.o,t:S.t,r:left});const i=nnArgmax(d.logits);const conf=rec?nnTopProb(d.logits,i):null;
    const n=step===NNB.DEP_STEPS-1?left:nnChunk(nnArgmax(d.amt(i)),left);S.t[i]+=n;left-=n;rec&&rec('deploy',i,-1,n,0,false,conf!=null?{conf}:null);}}
  else{const dl=nnDecide({...base,kind:'deploy',o:S.o,t:S.t,r:R}).logits;let mx=-Infinity;for(const v of dl)if(v>mx)mx=v;const ex=dl.map(v=>v===-Infinity?0:Math.exp(v-mx));const se=ex.reduce((a,b)=>a+b,0);
@@ -249,6 +252,8 @@ function nnTurn(S,p,ctx,rng,extra,first,turn,rec,cards,hist){if(!NNW)throw new E
  for(const[i,n,conf]of dep)if(n>0){S.t[i]+=n;rec&&rec('deploy',i,-1,n,0,false,{conf});}}
  let ones=0;for(let g=0;g<80;g++){const cand=nnLegalAttacks(S,p,ctx);if(!cand.length)break;const d=nnDecide({...base,kind:'attack',o:S.o,t:S.t,cand,cap:S.cap,oneOK:ones<60&&!tzMap()});const y=nnArgmax(d.logits);if(y===cand.length)break;
   const conf=rec?nnTopProb(d.logits,y):null;
+  if(y>cand.length&&nnHas('att_whittle')){const[f,w]=cand[y-cand.length-1];ones++;// whittle: true dice, one roll at a time, until either side has under 3 troops (never captures)
+   while(S.t[f]>=3&&S.t[w]>=3){const a0=S.t[f]-1,d0=S.t[w];nnRollOnce(S,f,w,rng);rec&&rec('roll',f,w,a0,d0,false,conf!=null?{conf}:null);}continue;}
   if(y>cand.length){const[f,w]=cand[y-cand.length-1];const a0=S.t[f]-1,d0=S.t[w];ones++;g--;const won=nnRollOnce(S,f,w,rng);
    if(won){S.cap=1;const a=S.t[w],mn=Math.min(3,a);if(a>mn){const c=nnArgmax(nnDecide({...base,kind:'movein',o:S.o,t:S.t,a,mn,fw:[f,w],cap:S.cap}).logits);const m=nnMoveinAmount(c,a,mn);S.t[w]=m;S.t[f]=1+a-m;}}
    rec&&rec(won?'attack':'roll',f,w,a0,d0,won,conf!=null?{conf}:null);if(won&&!alive(S,1-p,ctx))return true;continue;}
