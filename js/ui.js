@@ -57,14 +57,15 @@ function setMap(m){MAP=m;useSearch(m!=='sw');if(m==='sw'){KEYS=E.KEYS;}else{KEYS
 // ----- helpers -----
 function count(p,D){D=D||S;let c=0,t=0;for(const i of ctx.live)if(D.o[i]===p){c++;t+=D.t[i];}return[c,t];}
 function connected(a,b){const seen=new Uint8Array(NT);seen[a]=1;const q=[a];while(q.length){const v=q.shift();if(v===b)return true;for(const w of ctx.adj[v])if(!seen[w]&&S.o[w]===HUMAN){seen[w]=1;q.push(w);}}return false;}
-// Kappa's evaluation (13 Dec): the red net's value head at the start of each turn, as the bot's share (0..1) of the expected result
+// The on-screen evaluation (Kappa 13 Dec, Alpha 23 Dec; not Zero or Seer): the red net's value head at the start of each turn, as the bot's share (0..1) of the expected result
+const showsEval=M=>!!M&&(!!M.c1||/^Alpha /.test(M.name));
 let EVAL=null;
-function kappaVal(st,p){let r=null;try{const M=NN_MODELS[BOT];if(!ctx||!S||!M||!M.c1||!NNWC[BOT])return null;withBot(BOT,()=>{if(!nnHas('value'))return;const d=nnDecide(st);if(isFinite(d.value))r=(1+(p===SEER?d.value:-d.value))/2;});}catch(e){r=null;}return r;}
+function kappaVal(st,p){let r=null;try{const M=NN_MODELS[BOT];if(!ctx||!S||!showsEval(M)||!NNWC[BOT])return null;withBot(BOT,()=>{if(!nnHas('value'))return;const d=nnDecide(st);if(isFinite(d.value))r=(1+(p===SEER?d.value:-d.value))/2;});}catch(e){r=null;}return r;}
 let EVKEY='';
 function kappaDraftEval(){if(phase!=='draft'||!free||!free.size||!ctx)return;const key=REDK+':'+free.size+':'+picker;if(key===EVKEY)return;EVKEY=key;const p=picker;
  const o=Array.from(S.o).map((v,i)=>free.has(i)?-2:v),t=o.map(v=>v===-1?0:1);const s=kappaVal({kind:'draft',o,t,p,first:first===p,turn:0},p);EVAL=s==null?null:{s};}
 function kappaPlaceEval(){const o=Array.from(S.o),t=o.map(v=>v===-1?0:1);const s=kappaVal({kind:'place',o,t,p:SEER,first:first===SEER,turn:0,r:START_N()-count(SEER)[0]},SEER);EVAL=s==null?null:{s};}
-function kappaEval(p){EVAL=null;try{const M=NN_MODELS[BOT];if(!ctx||!S||!M||!M.c1||!NNWC[BOT])return;withBot(BOT,()=>{if(!nnHas('value'))return;
+function kappaEval(p){EVAL=null;try{const M=NN_MODELS[BOT];if(!ctx||!S||!showsEval(M)||!NNWC[BOT])return;withBot(BOT,()=>{if(!nnHas('value'))return;
  const d=nnDecide({kind:'deploy',o:S.o,t:S.t,p,first:first===p,turn:turnNo,r:income(S,p,ctx)+(turnNo===1?3:0),cards:nnCards(p),cap:0,hist:p===SEER?histR():null});
  if(isFinite(d.value))EVAL={s:(1+(p===SEER?d.value:-d.value))/2};});}catch(e){EVAL=null;}}
 function say(who,text,rmeta){log.push(rmeta?{who,text,rmeta}:{who,text});if(S&&phase!=='replay'){const D=(frames&&fi>=0&&fi<frames.length)?frames[fi]:S;REPLAY.push({o:Int8Array.from(D.o),t:Int16Array.from(D.t),msg:text,hl:D.hl||null,ev:EVAL?EVAL.s:null});}}
