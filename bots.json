@@ -7,7 +7,7 @@
   "models": [
     {
       "key": "nnbc12",
-      "name": "Kappa SW11g",
+      "name": "Caps Simple World 11g",
       "map": "sw",
       "hdr": "weights/sw-caps.json",
       "bin": "weights/sw-caps.bin",
@@ -20,7 +20,7 @@
     },
     {
       "key": "nnb3",
-      "name": "Kappa B3",
+      "name": "Caps Brazil 3",
       "map": "br",
       "hdr": "weights/br-caps.json",
       "bin": "weights/br-caps.bin",
@@ -33,7 +33,7 @@
     },
     {
       "key": "nnca2",
-      "name": "Kappa CA2",
+      "name": "Caps Castle 2",
       "map": "ca",
       "hdr": "weights/ca-caps.json",
       "bin": "weights/ca-caps.bin",
@@ -46,7 +46,7 @@
     },
     {
       "key": "nnfr2",
-      "name": "Kappa FR2",
+      "name": "Caps France 2",
       "map": "fr",
       "hdr": "weights/fr-caps.json",
       "bin": "weights/fr-caps.bin",
@@ -59,7 +59,7 @@
     },
     {
       "key": "jv-dom",
-      "name": "Alpha JV1",
+      "name": "World Dom Jules Verne 1",
       "map": "mi",
       "hdr": "weights/jv-dom.json",
       "bin": "weights/jv-dom.bin",
@@ -70,7 +70,7 @@
     },
     {
       "key": "nnsm8",
-      "name": "Alpha SM8",
+      "name": "World Dom Supermax 8",
       "map": "sm",
       "hdr": "weights/sm-dom.json",
       "bin": "weights/sm-dom.bin",
@@ -82,7 +82,7 @@
     },
     {
       "key": "nn5",
-      "name": "Alpha SW5",
+      "name": "World Dom Simple World 5",
       "map": "sw",
       "hdr": "weights/sw-dom.json",
       "bin": "weights/sw-dom.bin",
@@ -90,7 +90,7 @@
     },
     {
       "key": "gemmr1",
-      "name": "Zero MR1",
+      "name": "World Dom Mini-Risk 1",
       "map": "mr",
       "hdr": "weights/mr-dom.json",
       "bin": "weights/mr-dom.bin",
