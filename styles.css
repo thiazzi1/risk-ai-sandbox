@@ -184,3 +184,5 @@ ol.log li.flag{color:var(--gold);font-weight:500}
 /* bot speed: the same height as the buttons it sits beside, so the map doesn't move between turns */
 .dock .seg.spd{height:40px}.dock .seg.spd button{min-height:0;height:100%;min-width:54px;padding:0 12px}
 @media (max-width:640px){.dock.play .status{min-height:61px}}/* room for two lines, so the map doesn't jump as messages come and go */
+/* attack and fortify arrow */
+:root{--arrow:#FFC933}
