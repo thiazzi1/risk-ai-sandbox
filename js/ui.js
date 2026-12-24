@@ -210,6 +210,16 @@ function rollOnce(f,t){snap('your roll on '+NAME(t));settleCapture();adjust=null
 function applyAdjust(v){if(adjust.kind==='deploy'){const i=adjust.to,cur=S.t[i]-baseT[i];S.t[i]=baseT[i]+v;pool+=cur-v;render();return;}S.t[adjust.to]=adjust.baseTo+v;S.t[adjust.from]=1+(adjust.max-v);if(phase==='attack')sel=S.t[adjust.to]>=2?adjust.to:(S.t[adjust.from]>=2?adjust.from:-1);render();}
 function resetPool(){sel=-1;adjust=null;let back=0;for(const i of ctx.live)if(S.o[i]===HUMAN){back+=S.t[i]-baseT[i];S.t[i]=baseT[i];}pool+=back;render();}
 // ----- render -----
+// a bot's line without its name in front, for places where the name is already shown
+function bareMsg(t,name){return t.startsWith(name+' ')?t.charAt(name.length+1).toUpperCase()+t.slice(name.length+2):t;}
+// in the player boxes a long name breaks after 'World Dom' or 'Caps', not inside the map's name
+const hudName=n=>{const m=/^(World Dom|Caps) (.+)$/.exec(n);return m?m[1].replace(' ','\u00A0')+' '+m[2].replace(/ (?!\()/g,'\u00A0'):n;};
+// Upright phones: when the player boxes would lie over the map, the map moves down below them (as far as there is room)
+function fitMap(){const H=svg.parentNode.clientHeight,W=svg.parentNode.clientWidth,vb=svg.viewBox.baseVal;let top=null,mh=0;
+ if(ctx&&phase!=='setup'&&vb&&vb.width&&H>0){mh=Math.min(H-12,(W-12)*vb.height/vb.width);const mid=(H-mh)/2,P=$('score');
+  if((W+mh*vb.width/vb.height)/2>P.offsetLeft+4){const need=P.offsetTop+P.offsetHeight+6,t=Math.min(need,H-mh-6);if(t>mid+1)top=t;}}
+ svg.style.top=top===null?'':top+'px';svg.style.height=top===null?'':mh+'px';}
+window.addEventListener('resize',fitMap);
 function btn(label,fn,cls,dis){const b=document.createElement('button');b.className='btn'+(cls?' '+cls:'');b.textContent=label;b.onclick=fn;if(dis)b.disabled=true;return b;}
 function seg(){const d=document.createElement('div');d.className='seg';d.setAttribute('role','group');d.setAttribute('aria-label','Troops per tap');[['1','1'],['5','5'],['all','All']].forEach(([v,l])=>{const b=document.createElement('button');b.textContent=l;b.setAttribute('aria-pressed',amount===v);b.onclick=()=>{amount=v;render();};d.appendChild(b);});return d;}
 function tgtOK(){return phase==='attack'&&!paused&&ctx&&S&&sel>=0&&tgt>=0&&S.o[sel]===HUMAN&&S.t[sel]>=2&&S.o[tgt]===SEER&&ctx.adj[sel].includes(tgt);}
@@ -238,7 +248,7 @@ function render(){kappaDraftEval();if(tgt>=0&&!tgtOK())tgt=-1;const D=frames&&fi
  else if(phase==='attack'){ph='Your turn: attack';m=tgtOK()?'Tap '+NAME(tgt)+' again or press Blitz, or Roll for one roll of the dice.':(sel>=0?'Pick a territory to attack.':'');if(tgtOK()){const f=sel,t=tgt;if(!tzMap())bar.appendChild(btn('Roll',()=>rollOnce(f,t)));bar.appendChild(btn('Blitz',()=>doAttack(f,t)));}bar.appendChild(btn('Done attacking',()=>{snap('ending your attacks');settleCapture();tgt=-1;fortBase=Int16Array.from(S.t);phase='fortify';sel=-1;adjust=null;hl=null;render();},'primary'));}
  else if(phase==='fortify'){ph='Your turn: fortify';m='';bar.appendChild(btn('Reset',()=>{if(fortified&&fortBase){S.t=Int16Array.from(fortBase);say(HUMAN,'You reset your fortify.');}fortified=false;fortMv=null;sel=-1;adjust=null;render();}));bar.appendChild(btn('End turn',endTurn,'primary'));}
  else if(phase==='capital'){ph='Choose capitals';if(capPicker===HUMAN&&!blueBot())m=(CAPOF[SEER]>=0?OPP()+' chose '+NAME(CAPOF[SEER])+'. ':'')+'Tap one of your territories to make it your capital.';else if(capUndo&&CAPOF[HUMAN]>=0)m='You chose '+NAME(CAPOF[HUMAN])+'. '+OPP()+' moves first…';else m=(capPicker===HUMAN?BNAME():OPP())+' is choosing its capital.';}
- else if(phase==='seer'){const WN=FRAME_P===HUMAN?BNAME():OPP();ph=WN+'’s turn';m=fi<0?WN+' is thinking.':frames[fi].msg;bar.appendChild(btn('Skip',skipFrames,null,NN_BUSY));}
+ else if(phase==='seer'){const WN=FRAME_P===HUMAN?BNAME():OPP();ph=WN+'’s turn';m=fi<0?'Thinking…':bareMsg(frames[fi].msg,WN);bar.appendChild(btn('Skip',skipFrames,null,NN_BUSY));}
  else if(phase==='replay'){ph='Replay '+(fi+1)+' of '+REPLAY.length;m=REPLAY[fi]?REPLAY[fi].msg:'';const st=document.createElement('div');st.className='stack';
   const row=document.createElement('div');row.style.display='flex';row.style.gap='8px';row.appendChild(btn('\u25C0 Back',()=>{RPPLAY=false;stopReplayTimer();replayStep(-1);}));row.appendChild(btn(RPPLAY?'Pause':'Play',replayToggle,'primary'));row.appendChild(btn('Next \u25B6',()=>{RPPLAY=false;stopReplayTimer();replayStep(1);}));
   st.appendChild(row);st.appendChild(btn('Exit replay',exitReplay));bar.appendChild(st);}
@@ -258,7 +268,12 @@ function render(){kappaDraftEval();if(tgt>=0&&!tgtOK())tgt=-1;const D=frames&&fi
   CP.innerHTML=html;CP.querySelectorAll('.card').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;pickCards=pickCards.includes(i)?pickCards.filter(x=>x!==i):pickCards.concat(i).slice(-3);render();});
   const tb=$('tradeBtn');if(tb)tb.onclick=()=>{snap('your card trade');const r=doTrade(HUMAN,pickCards.slice());pool+=r.v;say(HUMAN,'You trade in '+r.cs.map(c=>c.s===3?'Wild':SYM[c.s]).join(', ')+' for '+r.v+' troops'+(r.spot>=0?', with 2 more on '+NAME(r.spot):'')+'.');pickCards=bestSet(HUMAN)||[];render();};}else CP.hidden=true;
  const live=!!ctx&&phase!=='setup'&&phase!=='over';$('inGame').hidden=!live;$('postGame').hidden=phase!=='over';$('pauseBtn').hidden=!live;const A=$('adjust');if(adjust&&['attack','fortify','place','deploy'].includes(phase)){A.hidden=false;const r=$('adjRange');r.min=adjust.min;r.max=adjust.max;const v=adjust.kind==='deploy'?S.t[adjust.to]-baseT[adjust.to]:S.t[adjust.to]-adjust.baseTo;r.value=v;$('adjLabel').textContent=adjust.kind==='deploy'?(phase==='place'?'Troops placed on ':'Troops deployed on ')+NAME(adjust.to)+': '+v+' of '+adjust.max:(adjust.kind==='capture'?'Troops moved into ':'Troops moved to ')+NAME(adjust.to)+': '+v+' of '+adjust.max;}else A.hidden=true;
- if(ctx&&phase!=='setup'){const act=phase==='draft'?picker:(['place','deploy','attack','fortify'].includes(phase)?HUMAN:phase==='seer'?FRAME_P:-1);const blk=(p,side)=>{const c=count(p,D);const st=phase==='draft'?c[0]+' territories':c[1]+' troops, '+c[0]+' territories';return'<div class="pl '+(p===HUMAN?'b':'r')+(side?' right':'')+(act===p?' active':'')+'"><span class="who">'+(side?'2nd: ':'1st: ')+(p===HUMAN?(blueBot()?BNAME():'You'):OPP()+'')+'</span><span class="stat">'+(phase!=='draft'&&hands&&hands[p]?'<span class="mc" aria-label="'+hands[p].length+' cards">'+hands[p].length+'</span>':'')+st+'</span></div>';};$('score').innerHTML=blk(first,0)+blk(1-first,1);}else $('score').innerHTML='';
+ if(ctx&&phase!=='setup'){const act=phase==='draft'?picker:(['place','deploy','attack','fortify'].includes(phase)?HUMAN:phase==='seer'?FRAME_P:-1);
+  // next turn's troops if the board stays as it is: territories, bonuses and capitals, plus the second mover's 3 extra before its first turn (cards not counted)
+  const nextInc=p=>income(D,p,ctx)+(turnNo===0&&p!==first?3:0);
+  const blk=(p,side)=>{const c=count(p,D);const st=phase==='draft'?c[0]+' territories':c[1]+' troops, '+c[0]+(c[1]>=100?' terr.':' territories');
+   return'<div class="pl '+(p===HUMAN?'b':'r')+(side?' right':'')+(act===p?' active':'')+'"><span class="who">'+(side?'2nd: ':'1st: ')+hudName(p===HUMAN?(blueBot()?BNAME():'You'):OPP())+'</span><span class="stat">'+(phase!=='draft'&&hands&&hands[p]?'<span class="mc" aria-label="'+hands[p].length+' cards">'+hands[p].length+'</span>':'')+st+'</span>'
+   +(phase==='over'?'':'<span class="inc">'+(act===p?'<em>To move</em>':'')+'<span>'+(phase==='draft'||!c[0]?'&nbsp;':'<b>+'+nextInc(p)+'</b> next turn')+'</span></span>')+'</div>';};$('score').innerHTML=blk(first,0)+blk(1-first,1);}else $('score').innerHTML='';
  {const E=$('evalBox');const ev=!ctx||phase==='setup'?null:phase==='replay'?(D&&D.ev!=null?D.ev:null):(phase==='over'||!EVAL?null:EVAL.s);
   if(ev==null){E.hidden=true;}else{const sh=p=>p===SEER?ev:1-ev,L=Math.round(100*sh(first)),c=p=>p===HUMAN?'b':'r';E.hidden=false;
    E.setAttribute('aria-label',((NN_MODELS[BOT]&&NN_MODELS[BOT].name)||'The bot')+' rates the game '+L+' to '+(100-L));
@@ -266,7 +281,8 @@ function render(){kappaDraftEval();if(tgt>=0&&!tgtOK())tgt=-1;const D=frames&&fi
  {const rb=$('roundBox');if(rb){rb.hidden=!(ctx&&phase!=='setup');$('roundN').textContent=Math.floor(turnNo/2)+1;}}
  {const cc=$('capCall');if(cc)cc.hidden=!(phase==='capital'&&capPicker===HUMAN&&!blueBot()&&CAPOF[HUMAN]<0);}
  $('lossLine').textContent=lossText();const L=$('log');L.innerHTML='';for(let k=log.length-1;k>=Math.max(0,log.length-80);k--){const e=log[k];if(e.board)continue;const li=document.createElement('li');if(e.flag)li.className='flag';if(e.turn){li.className='turn';li.textContent=e.turn;}else{if(e.who>=0){const d=document.createElement('span');d.className='dot';d.style.background=e.who===HUMAN?'var(--blue)':'var(--red)';li.appendChild(d);}const sp=document.createElement('span');sp.textContent=e.text;li.appendChild(sp);}L.appendChild(li);}
- if(!log.length){const li=document.createElement('li');li.className='muted';li.textContent='Moves from both sides will appear here.';L.appendChild(li);}}
+ if(!log.length){const li=document.createElement('li');li.className='muted';li.textContent='Moves from both sides will appear here.';L.appendChild(li);}
+ fitMap();}
 function togglePanel(id,btnId,force){const p=$(id),open=force!==undefined?force:p.hidden;p.hidden=!open;if(btnId)$(btnId).setAttribute('aria-expanded',open);}
 $('menuBtn').onclick=()=>togglePanel('menu','menuBtn');
 $('logBtn').onclick=()=>togglePanel('logPanel','logBtn');
