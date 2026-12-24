@@ -294,7 +294,7 @@ function render(){kappaDraftEval();if(tgt>=0&&!tgtOK())tgt=-1;const D=frames&&fi
   html+='<div class="hand">'+(hands[HUMAN].length?hands[HUMAN].map((c,i)=>'<button class="card" data-i="'+i+'" aria-pressed="'+pickCards.includes(i)+'"'+(canTrade?'':' disabled')+'><span class="sym">'+SYM[c.s]+'</span><span class="ter">'+(c.t>=0?NAME(c.t)+(S.o[c.t]===HUMAN?', +2':''):'Any set')+'</span></button>').join(''):'<span class="muted">No cards yet. Capture a territory this turn to earn one.</span>')+'</div>';
   if(canTrade&&hands[HUMAN].length>=3)html+='<div class="bar"><button class="btn'+(valid?' primary':'')+'" id="tradeBtn"'+(valid?'':' disabled')+'>'+(valid?'Trade in for '+tradeVal(S.k)+' troops':'Select 3 cards that make a set')+'</button></div>';
   CP.innerHTML=html;CP.querySelectorAll('.card').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;pickCards=pickCards.includes(i)?pickCards.filter(x=>x!==i):pickCards.concat(i).slice(-3);render();});
-  const tb=$('tradeBtn');if(tb)tb.onclick=()=>{snap('your card trade');const r=doTrade(HUMAN,pickCards.slice());pool+=r.v;say(HUMAN,'You trade in '+r.cs.map(c=>c.s===3?'Wild':SYM[c.s]).join(', ')+' for '+r.v+' troops'+(r.spot>=0?', with 2 more on '+NAME(r.spot):'')+'.');pickCards=bestSet(HUMAN)||[];render();};}else CP.hidden=true;
+  const tb=$('tradeBtn');if(tb)tb.onclick=()=>{snap('your card trade');const r=doTrade(HUMAN,pickCards.slice());pool+=r.v;say(HUMAN,'You trade in '+r.cs.map(c=>c.s===3?'Wild':SYM[c.s]).join(', ')+' for '+r.v+' troops'+(r.spot>=0?', with 2 more on '+NAME(r.spot):'')+'.');pickCards=bestSet(HUMAN)||[];cardsOpen=false;render();};}else CP.hidden=true;
  const live=!!ctx&&phase!=='setup'&&phase!=='over';$('inGame').hidden=!live;$('postGame').hidden=phase!=='over';$('pauseBtn').hidden=!live;const A=$('adjust');if(adjust&&['attack','fortify','place','deploy'].includes(phase)){A.hidden=false;const r=$('adjRange');r.min=adjust.min;r.max=adjust.max;const v=adjust.kind==='deploy'?S.t[adjust.to]-baseT[adjust.to]:S.t[adjust.to]-adjust.baseTo;r.value=v;$('adjLabel').textContent=adjust.kind==='deploy'?(phase==='place'?'Troops placed on ':'Troops deployed on ')+NAME(adjust.to)+': '+v+' of '+adjust.max:(adjust.kind==='capture'?'Troops moved into ':'Troops moved to ')+NAME(adjust.to)+': '+v+' of '+adjust.max;}else A.hidden=true;
  if(ctx&&phase!=='setup'){const act=phase==='draft'?picker:(['place','deploy','attack','fortify'].includes(phase)?HUMAN:phase==='seer'?FRAME_P:-1);
   // next turn's troops if the board stays as it is: territories, bonuses and capitals, plus the second mover's 3 extra before its first turn (cards not counted)
@@ -444,6 +444,21 @@ if($('tTheme'))$('tTheme').onclick=e=>{const b=e.target.closest('button');if(b){
 $('tNames').onclick=()=>{showNames=!showNames;$('tNames').setAttribute('aria-pressed',showNames);savePrefs();render();};
 $('tBonus').onclick=()=>{showBonus=!showBonus;$('tBonus').setAttribute('aria-pressed',showBonus);savePrefs();render();};
 $('cardsBtn').onclick=()=>{cardsOpen=!cardsOpen;render();};
+// Closing by a tap elsewhere or Esc. With the menu, diary or a map-covering log open, that tap only closes it: the map under your finger doesn't also act.
+// With the card tray open the tap still does its job, as the tray is only a hand to look at. A forced trade (5 cards) keeps the tray open.
+const mustTrade=()=>phase==='deploy'&&hands[HUMAN].length>=5;
+function closeCards(){if(!cardsOpen||mustTrade())return false;cardsOpen=false;$('cards').hidden=true;$('cardsBtn').setAttribute('aria-pressed',false);return true;}// no redraw: the button being tapped must survive
+const logCovers=()=>$('logPanel').offsetWidth>0.6*$('logPanel').parentNode.clientWidth;
+let mapMute=0;
+document.addEventListener('pointerdown',e=>{const path=e.composedPath(),out=(...ids)=>!ids.some(i=>path.includes($(i)));let shut=false;
+ if(!$('menu').hidden&&out('menu','menuBtn')){togglePanel('menu','menuBtn',false);shut=true;}
+ if(!$('diaryPanel').hidden&&out('diaryPanel')){togglePanel('diaryPanel',null,false);shut=true;}
+ if(!$('logPanel').hidden&&out('logPanel','logBtn')&&logCovers()){togglePanel('logPanel','logBtn',false);shut=true;}
+ if(shut)mapMute=performance.now()+800;
+ if(cardsOpen&&out('cards','cardsBtn'))closeCards();},true);
+document.addEventListener('click',e=>{if(performance.now()<mapMute&&e.composedPath().includes(svg)){e.stopPropagation();e.preventDefault();}mapMute=0;},true);
+document.addEventListener('keydown',e=>{if(e.key!=='Escape')return;
+ if(!$('menu').hidden)togglePanel('menu','menuBtn',false);else if(!$('diaryPanel').hidden)togglePanel('diaryPanel',null,false);else if(!$('logPanel').hidden)togglePanel('logPanel','logBtn',false);else closeCards();});
 $('copyBtn').onclick=()=>{const txt=logText(),b=$('copyBtn'),box=$('copyBox');const fallback=()=>{box.hidden=false;box.value=txt;box.focus();box.select();b.textContent='Select and copy below';};let pr;try{pr=navigator.clipboard.writeText(txt);}catch(e){fallback();return;}pr.then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy battle log',1500);}).catch(fallback);};
 $('adjRange').addEventListener('input',e=>{if(adjust)applyAdjust(+e.target.value);});
 // troop slider: tap or drag anywhere on the track strip; − / + step by one; Min, Half and Max jump straight there
