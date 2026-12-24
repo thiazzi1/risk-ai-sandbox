@@ -8,6 +8,7 @@
     {
       "key": "nnbc12",
       "name": "Caps Simple World 11g",
+      "desc": "Trained by self-play for Capital Conquest on Simple World. Beat the version before it in 62% of games. Was Kappa SW11g.",
       "map": "sw",
       "hdr": "weights/sw-caps.json",
       "bin": "weights/sw-caps.bin",
@@ -21,6 +22,7 @@
     {
       "key": "nnb3",
       "name": "Caps Brazil 3",
+      "desc": "The Simple World caps bot, trained on for Brazil. Beat its starting point in 68% of games. Was Kappa B3.",
       "map": "br",
       "hdr": "weights/br-caps.json",
       "bin": "weights/br-caps.bin",
@@ -34,6 +36,7 @@
     {
       "key": "nnca2",
       "name": "Caps Castle 2",
+      "desc": "The Brazil caps bot, trained on for Castle. Beat its starting point in 63% of games. Was Kappa CA2.",
       "map": "ca",
       "hdr": "weights/ca-caps.json",
       "bin": "weights/ca-caps.bin",
@@ -47,6 +50,7 @@
     {
       "key": "nnfr2",
       "name": "Caps France 2",
+      "desc": "The Castle caps bot, trained on for France. Beat its starting point in 58% of games. Was Kappa FR2.",
       "map": "fr",
       "hdr": "weights/fr-caps.json",
       "bin": "weights/fr-caps.bin",
@@ -60,6 +64,7 @@
     {
       "key": "jv2-dom",
       "name": "World Dom Jules Verne 2",
+      "desc": "Learned from World Dom Untrained and a champion’s games, then self-play. Beats Jules Verne 1 in 52% of games. Was Alpha JV2.",
       "map": "mi",
       "hdr": "weights/jv2-dom.json",
       "bin": "weights/jv2-dom.bin",
@@ -71,6 +76,7 @@
     {
       "key": "jv-dom",
       "name": "World Dom Jules Verne 1",
+      "desc": "The Supermax bot, trained on for Jules Verne. Slow-rolls and can stop a fight part-way. Was Alpha JV1.",
       "map": "mi",
       "hdr": "weights/jv-dom.json",
       "bin": "weights/jv-dom.bin",
@@ -82,6 +88,7 @@
     {
       "key": "nnsm8",
       "name": "World Dom Supermax 8",
+      "desc": "The eighth Supermax version, trained by self-play. Beat version 6 in 52% of games. Was Alpha SM8.",
       "map": "sm",
       "hdr": "weights/sm-dom.json",
       "bin": "weights/sm-dom.bin",
@@ -94,6 +101,7 @@
     {
       "key": "nn5",
       "name": "World Dom Simple World 5",
+      "desc": "Trained by self-play, with extra practice on blizzard boards. Beat version 4 in 58% of games. Was Alpha SW5.",
       "map": "sw",
       "hdr": "weights/sw-dom.json",
       "bin": "weights/sw-dom.bin",
@@ -102,6 +110,7 @@
     {
       "key": "gemmr1",
       "name": "World Dom Mini-Risk 1",
+      "desc": "Trained from scratch on Mini-Risk over 19,200 games of self-play. Was Zero MR1.",
       "map": "mr",
       "hdr": "weights/mr-dom.json",
       "bin": "weights/mr-dom.bin",

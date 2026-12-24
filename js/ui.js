@@ -370,19 +370,35 @@ function c1Turn(S,p,ctx_,rng,extra,oppX,rec){const sd=SMART_DICE;if(CF.SLOW)SMAR
 function seerTurnX(S,p,ctx_,rng,extra,oppX,rec){if(c1On(p))return c1Turn(S,p,ctx_,rng,extra,oppX,rec);return seer5Turn(S,p,ctx_,rng,extra,oppX,rec);}
 function nnKeys(){return NN_ORDER.filter(k=>NN_MODELS[k]).concat(Object.keys(NN_MODELS).filter(k=>!NN_ORDER.includes(k)));}
 const mapHeuristics=m=>!MAP_META[m]||MAP_META[m].heuristics!==false;
+// the game mode a bot is made for; the setup keeps the two together: pick a bot and the mode follows, pick a mode and a bot for it is chosen
+const botMode=k=>k==='seerc1'||(NN_MODELS[k]&&NN_MODELS[k].c1)?'caps':'dom';
+const RULE_DESC={seer:'Hand-written rules and look-ahead, no training. Plays every map except Mini-Risk. Was Seer 6 Lite.',seerc1:'World Dom Untrained with extra rules for capitals, no training. Plays every map except Mini-Risk. Was Seer C1.'};
+function showBotDesc(){const d=$('botDesc'),k=$('optBot').value;if(d)d.textContent=NN_MODELS[k]?(NN_MODELS[k].desc||NN_MODELS[k].ver||''):(RULE_DESC[k]||'');}
+function modeFollowsBot(){const M=$('optMode'),opts=[...$('optBot').options];M.value=botMode($('optBot').value);for(const o of M.options)o.disabled=!opts.some(x=>botMode(x.value)===o.value);showBotDesc();}
+function botFollowsMode(){const md=$('optMode').value,B=$('optBot');if(botMode(B.value)!==md){const o=[...B.options].find(x=>botMode(x.value)===md);if(o)B.value=o.value;}modeFollowsBot();}
+// settings remembered in this browser: the whole setup, names, bonuses and theme
+const PREF_KEY='sandboxPrefs1',PREF_SEL=['Blue','Bot','Map','Mode','First','Deal','Blizz','Timer'];let theme='auto';
+function loadPrefs(){try{const p=JSON.parse(localStorage.getItem(PREF_KEY)||'{}');return p&&typeof p==='object'?p:{};}catch(e){return{};}}
+function savePrefs(){try{const p={names:showNames,bonuses:showBonus,theme};for(const k of PREF_SEL)p[k]=$('opt'+k).value;localStorage.setItem(PREF_KEY,JSON.stringify(p));}catch(e){}}
+function pickOpt(id,v){const e=$(id);if(e&&v!=null&&[...e.options].some(o=>o.value===v&&!o.disabled)){e.value=v;return true;}return false;}
+function setTheme(t){theme=t==='dark'||t==='light'?t:'auto';if(theme==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',theme);const T=$('tTheme');if(T)T.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===theme));}
 function fillBots(){fillBlue();const sel=$('optBot'),m=$('optMap').value,cur=sel.value;sel.innerHTML='';
  for(const k of nnKeys())if((NN_MODELS[k].map||'sw')===m){const o=document.createElement('option');o.value=k;o.textContent=NN_MODELS[k].name;sel.appendChild(o);}
  if(mapHeuristics(m)){const o=document.createElement('option');o.value='seerc1';o.textContent=RULE_BOTS.seerc1;const nn=[...sel.options].findIndex(x=>NN_MODELS[x.value]);sel.insertBefore(o,nn>=0?sel.options[nn+1]||null:null);}
  if(mapHeuristics(m)){const o=document.createElement('option');o.value='seer';o.textContent=RULE_BOTS.seer;sel.appendChild(o);}
- sel.value=[...sel.options].some(o=>o.value===cur)?cur:(sel.options[0]&&sel.options[0].value);}
+ const md=$('optMode')?$('optMode').value:'dom',opts=[...sel.options],same=opts.find(o=>NN_MODELS[o.value]&&botMode(o.value)===md);
+ sel.value=opts.some(o=>o.value===cur)?cur:(same||opts[0]||{}).value;}
 function fillBlue(){const sel=$('optBlue');if(!sel)return;const m=$('optMap').value,cur=sel.value;sel.innerHTML='<option value="you">You</option>';
  for(const k of nnKeys())if((NN_MODELS[k].map||'sw')===m){const o=document.createElement('option');o.value=k;o.textContent=NN_MODELS[k].name;sel.appendChild(o);}
  if(mapHeuristics(m)){const o=document.createElement('option');o.value='seerc1';o.textContent=RULE_BOTS.seerc1;const nn=[...sel.options].findIndex(x=>NN_MODELS[x.value]);sel.insertBefore(o,nn>=0?sel.options[nn+1]||null:null);}
  if(mapHeuristics(m)){const o=document.createElement('option');o.value='seer';o.textContent=RULE_BOTS.seer;sel.appendChild(o);}
  sel.value=[...sel.options].some(o=>o.value===cur)?cur:'you';}
-$('optMap').onchange=async()=>{const m=$('optMap').value;fillBots();if(phase==='setup'){try{await ensureMap(m);if($('optMap').value===m){setMap(m);render();}}catch(e){console.error(e);}}};
-$('tNames').onclick=()=>{showNames=!showNames;$('tNames').setAttribute('aria-pressed',showNames);render();};
-$('tBonus').onclick=()=>{showBonus=!showBonus;$('tBonus').setAttribute('aria-pressed',showBonus);render();};
+$('optMap').onchange=async()=>{const m=$('optMap').value;fillBots();modeFollowsBot();savePrefs();if(phase==='setup'){try{await ensureMap(m);if($('optMap').value===m){setMap(m);render();}}catch(e){console.error(e);}}};
+$('optBot').onchange=()=>{modeFollowsBot();savePrefs();};$('optMode').onchange=()=>{botFollowsMode();savePrefs();};
+for(const k of ['Blue','First','Deal','Blizz','Timer'])$('opt'+k).onchange=savePrefs;
+if($('tTheme'))$('tTheme').onclick=e=>{const b=e.target.closest('button');if(b){setTheme(b.dataset.t);savePrefs();}};
+$('tNames').onclick=()=>{showNames=!showNames;$('tNames').setAttribute('aria-pressed',showNames);savePrefs();render();};
+$('tBonus').onclick=()=>{showBonus=!showBonus;$('tBonus').setAttribute('aria-pressed',showBonus);savePrefs();render();};
 $('cardsBtn').onclick=()=>{cardsOpen=!cardsOpen;render();};
 $('copyBtn').onclick=()=>{const txt=logText(),b=$('copyBtn'),box=$('copyBox');const fallback=()=>{box.hidden=false;box.value=txt;box.focus();box.select();b.textContent='Select and copy below';};let pr;try{pr=navigator.clipboard.writeText(txt);}catch(e){fallback();return;}pr.then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy battle log',1500);}).catch(fallback);};
 $('adjRange').addEventListener('input',e=>{if(adjust)applyAdjust(+e.target.value);});
@@ -514,7 +530,7 @@ $('diaryBtn').onclick=openDiary;$('diaryClose').onclick=()=>togglePanel('diaryPa
 
 
 async function init(){
- const [mRes,bRes]=await Promise.all([fetch('maps.json'),fetch('bots.json')]);
+ const [mRes,bRes]=await Promise.all([fetch('maps.json',{cache:'no-cache'}),fetch('bots.json',{cache:'no-cache'})]);// no-cache: always the current lists, even just after an update
  if(!mRes.ok)throw new Error('maps.json: HTTP '+mRes.status);
  if(!bRes.ok)throw new Error('bots.json: HTTP '+bRes.status);
  MAP_LIST=await mRes.json();
@@ -527,13 +543,13 @@ async function init(){
  if(bDoc.default)BOOT_DEF=bDoc.default;
  NN_DEFAULT=BOOT_DEF.bot||NN_ORDER[0]||'seer';
  $('optDeal').value='draft';$('optFirst').value='alt';
- const defMap=MAP_META[BOOT_DEF.map]?BOOT_DEF.map:(MAP_LIST[0]&&MAP_LIST[0].id)||'sw';
- msel.value=defMap;
- if($('optMode')&&BOOT_DEF.mode)$('optMode').value=BOOT_DEF.mode;
- fillBots();
- if([...$('optBot').options].some(o=>o.value===BOOT_DEF.bot))$('optBot').value=BOOT_DEF.bot;
- await ensureMap(defMap);
- setMap(defMap);
- render();
+ const P=loadPrefs();setTheme(P.theme);showNames=!!P.names;showBonus=!!P.bonuses;$('tNames').setAttribute('aria-pressed',showNames);$('tBonus').setAttribute('aria-pressed',showBonus);
+ const map0=(MAP_LIST[0]&&MAP_LIST[0].id)||'sw';let m=MAP_META[P.Map]?P.Map:MAP_META[BOOT_DEF.map]?BOOT_DEF.map:map0;
+ try{await ensureMap(m);}catch(e){console.error(e);m=MAP_META[BOOT_DEF.map]&&BOOT_DEF.map!==m?BOOT_DEF.map:map0;await ensureMap(m);}
+ msel.value=m;if(BOOT_DEF.mode)$('optMode').value=BOOT_DEF.mode;fillBots();
+ if(!(m===P.Map&&pickOpt('optBot',P.Bot))&&!(m===BOOT_DEF.map&&pickOpt('optBot',BOOT_DEF.bot)))$('optBot').selectedIndex=0;
+ modeFollowsBot();if(m===P.Map)pickOpt('optBlue',P.Blue);
+ for(const k of ['First','Deal','Blizz','Timer'])pickOpt('opt'+k,P[k]);
+ setMap(m);render();
 }
 init().catch(e=>{console.error(e);const m=$('msg');if(m)m.textContent='Startup error: '+(e&&e.message||e);});

@@ -27,6 +27,8 @@ python3 server.py 8000
 
 ## Extending the Sandbox
 - **UI tweaks:** Edit `index.html`, `styles.css`, or `js/ui.js` and refresh.
+- **After changing any CSS or JS file:** change the `?v=` number on every link in `index.html` (all the same). GitHub Pages lets browsers keep files for 10 minutes, and without a new number a phone can end up with the new page and the old script, or the reverse.
+- **Adding a bot:** give it a short plain `desc` in `bots.json`; it is shown under the bot's name in the setup. `noEval: true` hides the on-screen evaluation for it.
 - **Adding a new trained neural network:** Convert a checkpoint JSON to Float16 weights and register it in `bots.json` in one command:
   ```bash
   python3 tools/to_browser.py <checkpoint.json> <key> "<Display Name>" <map> [--c1] [--fp32] --add
