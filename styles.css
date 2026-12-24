@@ -186,3 +186,6 @@ ol.log li.flag{color:var(--gold);font-weight:500}
 @media (max-width:640px){.dock.play .status{min-height:61px}}/* room for two lines, so the map doesn't jump as messages come and go */
 /* attack and fortify arrow */
 :root{--arrow:#FFC933}
+/* Capital Conquest sign beside the round: grey = not yet, outlined = this round's end, gold = live */
+.captag{gap:6px;padding:0 10px;font-size:14px;color:var(--muted);white-space:nowrap}.captag svg{width:15px;height:15px;flex:none;fill:currentColor}
+.captag[data-st="soon"]{border-color:var(--gold);color:var(--ink)}.captag[data-st="live"]{border-color:var(--gold);background:var(--arrow);color:#13212B}

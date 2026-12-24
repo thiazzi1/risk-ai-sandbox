@@ -245,6 +245,10 @@ function tgtOK(){return phase==='attack'&&!paused&&ctx&&S&&sel>=0&&tgt>=0&&S.o[s
 function pct(p){return p>=1-1e-9?'100%':p<=0?'0%':p>0.995?'>99%':p<0.005?'<1%':Math.round(p*100)+'%';}
 function odds(){const a=S.t[sel]-1,d=S.t[tgt],cap=isCap(tgt),b=bbBattle(a,d,cap);let ea=0,ed=0;for(let i=1;i<=a;i++)ea+=i*b.w[i];for(let j=1;j<=d;j++)ed+=j*b.l[j];const lose=1-b.p;
  return{a,d,p:b.p,left:b.p>0?Math.max(1,Math.round(ea/b.p)):0,def:lose>0.005&&b.p<0.995?Math.max(1,Math.round(ed/lose)):0,dice:tzMap()?null:trueP(a,d,cap)};}
+// Capital Conquest: holding both capitals wins from the end of round 3 (turnNo 5 is the last turn of round 3; after it a capture wins at once)
+function showCapTag(tn){const T=$('capTag');if(!T)return;T.hidden=!(CAPS&&ctx&&phase!=='setup');if(T.hidden)return;const st=tn>=6?'live':tn>=4?'soon':'off';if(T.dataset.st===st)return;T.dataset.st=st;
+ T.innerHTML='<svg viewBox="-14 -16 28 27" aria-hidden="true"><polygon points="'+CAP_PTS+'"/></svg><span>'+(st==='live'?'Live':st==='soon'?'End of R3':'After R3')+'</span>';
+ const t=st==='live'?'Capitals are live: holding both wins at once.':st==='soon'?'Last round before capitals are live: whoever holds both when round 3 ends wins.':'Holding both capitals wins from the end of round 3.';T.title=t;T.setAttribute('aria-label',t);}
 function showOdds(){const O=$('odds'),ok=tgtOK();O.hidden=!ok&&!showBonus;O.classList.toggle('ghost',!ok);if(!ok){O.innerHTML='';O.removeAttribute('aria-label');return;}
  const q=odds();O.innerHTML='<b>'+esc(pct(q.p))+'</b><span class="osub">'+(q.left?'<span>~'+q.left+' left</span>':'')+(q.dice===null?'':'<span>true '+esc(pct(q.dice))+'</span>')+'</span>';
  O.setAttribute('aria-label','Blitz '+q.a+' against '+q.d+': '+pct(q.p)+' to win'+(q.left?', about '+q.left+' left if it wins':'')+(q.def?'; if it fails, about '+q.def+' defend':'')+(q.dice===null?'':'. Rolling true dice to the end: '+pct(q.dice)+' to win')+'.');}
@@ -302,7 +306,7 @@ function render(){kappaDraftEval();if(tgt>=0&&!tgtOK())tgt=-1;const D=frames&&fi
   if(ev==null){E.hidden=true;}else{const sh=p=>p===SEER?ev:1-ev,L=Math.round(100*sh(first)),c=p=>p===HUMAN?'b':'r';E.hidden=false;
    E.setAttribute('aria-label',((NN_MODELS[BOT]&&NN_MODELS[BOT].name)||'The bot')+' rates the game '+L+' to '+(100-L));
    E.innerHTML='<span class="evn '+c(first)+'">'+L+'</span><span class="evt"><i class="'+c(first)+'" style="flex-grow:'+Math.max(L,1)+'"></i><i class="'+c(1-first)+'" style="flex-grow:'+Math.max(100-L,1)+'"></i></span><span class="evn '+c(1-first)+'">'+(100-L)+'</span>';}}
- {const rb=$('roundBox');if(rb){rb.hidden=!(ctx&&phase!=='setup');$('roundN').textContent=Math.floor(turnNo/2)+1;}}
+ {const rb=$('roundBox');if(rb){rb.hidden=!(ctx&&phase!=='setup');$('roundN').textContent=Math.floor(turnNo/2)+1;}showCapTag(turnNo);}
  {const cc=$('capCall');if(cc)cc.hidden=!(phase==='capital'&&capPicker===HUMAN&&!blueBot()&&CAPOF[HUMAN]<0);}
  $('lossLine').textContent=lossText();const L=$('log');L.innerHTML='';for(let k=log.length-1;k>=Math.max(0,log.length-80);k--){const e=log[k];if(e.board)continue;const li=document.createElement('li');if(e.flag)li.className='flag';if(e.turn){li.className='turn';li.textContent=e.turn;}else{if(e.who>=0){const d=document.createElement('span');d.className='dot';d.style.background=e.who===HUMAN?'var(--blue)':'var(--red)';li.appendChild(d);}const sp=document.createElement('span');sp.textContent=e.text;li.appendChild(sp);}L.appendChild(li);}
  if(!log.length){const li=document.createElement('li');li.className='muted';li.textContent='Moves from both sides will appear here.';L.appendChild(li);}
