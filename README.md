@@ -1,16 +1,19 @@
 # Risk AI Sandbox
 
-A standalone browser Risk sandbox for playing and testing 1v1 Risk AI bots across World Domination and Capital Conquest—including neural networks (**Kappa**, **Alpha**, **Zero**) and search/heuristic bots (**Seer 6 Lite**, **Seer C1**).
+A standalone browser Risk sandbox for playing and testing 1v1 Risk AI bots across World Domination and Capital Conquest—including neural networks (**World Dom** and **Caps** bots, named after the mode and map they play) and two untrained rule-and-search bots (**World Dom Untrained**, **Caps Untrained**).
 
 **Play live:** https://thiazzi1.github.io/risk-ai-sandbox/
 
 ## Included Bots & Maps
-- **Simple World (`sw`):** `Kappa SW11g` (Capital Conquest), `Alpha SW5` (World Domination), `Seer C1`, `Seer 6 Lite`
-- **Brazil (`br`):** `Kappa B3` (Capital Conquest), `Seer C1`, `Seer 6 Lite`
-- **Supermax Prison (`sm`):** `Alpha SM8` (World Domination), `Seer C1`, `Seer 6 Lite`
-- **Mini-Risk (`mr`):** `Zero MR1` (World Domination)
-- **Jules Verne (`mi`):** `Alpha JV2`, `Alpha JV1` (World Domination), `Seer C1`, `Seer 6 Lite`
-- **Castle (`ca`):** `Seer C1`, `Seer 6 Lite`
+- **Simple World (`sw`):** `Caps Simple World 11g`, `World Dom Simple World 5`, `Caps Untrained`, `World Dom Untrained`
+- **Brazil (`br`):** `Caps Brazil 3`, `Caps Untrained`, `World Dom Untrained`
+- **Supermax Prison (`sm`):** `World Dom Supermax 8`, `Caps Untrained`, `World Dom Untrained`
+- **Mini-Risk (`mr`):** `World Dom Mini-Risk 1`
+- **Jules Verne (`mi`):** `World Dom Jules Verne 2`, `World Dom Jules Verne 1`, `Caps Untrained`, `World Dom Untrained`
+- **Castle (`ca`):** `Caps Castle 2`, `Caps Untrained`, `World Dom Untrained`
+- **France (`fr`):** `Caps France 2`, `Caps Untrained`, `World Dom Untrained`
+
+Names changed on 24 Dec 2026: `Alpha` became `World Dom`, `Kappa` became `Caps`, `Seer 6 Lite` became `World Dom Untrained` and `Seer C1` became `Caps Untrained`. Logs exported before that use the old names; the battle diary lists old games under the new ones.
 
 All games, replays, and move logs are stored locally in each player's browser (`IndexedDB` + `localStorage`) and can be exported via **Menu → Battle diary → Export logs**.
 

@@ -5,8 +5,8 @@ Usage:
   python3 tools/to_browser.py <checkpoint.json> <key> "<Display Name>" <map> [--fp32] [--c1] [--add]
 
 Examples:
-  python3 tools/to_browser.py runs/sw12/latest.json sw-caps2 "Kappa SW12" sw --c1 --add
-  python3 tools/to_browser.py runs/sm10/latest.json sm-dom2 "Alpha SM10" sm --add
+  python3 tools/to_browser.py runs/sw12/latest.json sw-caps2 "Caps Simple World 12" sw --c1 --add
+  python3 tools/to_browser.py runs/sm10/latest.json sm-dom2 "World Dom Supermax 10" sm --add
 
 Zero external dependencies (uses Python stdlib struct for IEEE-754 Float16/Float32).
 """
@@ -28,7 +28,7 @@ def main():
     ap = argparse.ArgumentParser(description='Export a checkpoint JSON to weights/<key>.json + .bin')
     ap.add_argument('src', help='Input checkpoint JSON (with top-level "weights" dict)')
     ap.add_argument('key', help='Short key/filename stem (e.g. sw-caps2)')
-    ap.add_argument('name', help='Display name shown in bot dropdown (e.g. "Kappa SW12")')
+    ap.add_argument('name', help='Display name shown in bot dropdown (e.g. "Caps Simple World 12")')
     ap.add_argument('map', help='Map id (e.g. sw, sm, br, ca, mi, mr)')
     ap.add_argument('--fp32', action='store_true', help='Store Float32 instead of default Float16')
     ap.add_argument('--c1', action='store_true', help='Mark as Capital Conquest (c1) bot in bots.json')

@@ -156,3 +156,12 @@ ol.log li.flag{color:var(--gold);font-weight:500}
 .evb .evt i.b{background:var(--tblue)}.evb .evt i.r{background:var(--tred)}
 .evb .evn{min-width:2ch;text-align:center}.evb .evn.b{color:var(--blue)}.evb .evn.r{color:var(--red)}
 .lossline{margin:0 0 10px;padding:8px 10px;border:1px solid var(--rule);border-radius:8px;font-weight:600;font-variant-numeric:tabular-nums}
+
+/* 24 Dec: the longer bot names. Setup: the two player boxes get a wider row. Player boxes: names wrap instead of growing over the evaluation box. Banner: long names wrap. */
+.setgrid{grid-template-columns:repeat(6,minmax(0,1fr))}
+.setgrid label{grid-column:span 2;min-width:0}.setgrid label.wide{grid-column:span 3}
+.setgrid select{width:100%;min-width:0;text-overflow:ellipsis}
+@media (max-width:520px){.setgrid label{grid-column:span 3}.setgrid label.wide{grid-column:1/-1}}
+.players .pl{max-width:164px}.players .pl .who{overflow-wrap:break-word}
+.banner{white-space:normal;width:max-content;max-width:calc(100% - 24px);text-wrap:balance}
+.banner.long{font-size:clamp(30px,6vw,64px)}
