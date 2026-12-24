@@ -200,7 +200,12 @@ ol.log li.flag{color:var(--gold);font-weight:500}
 .dock.rp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:start}
 .dock.rp .status{grid-column:1;grid-row:1}.dock.rp .bar{grid-column:2;grid-row:1;width:auto;align-self:start}.dock.rp .rpstrip{grid-column:1/-1;grid-row:2}.dock.rp .rpbtns{grid-column:1/-1;grid-row:3}
 .dock.rp #msg{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;height:3.9em}
-@media (max-width:420px){.rpbtns{gap:5px}.rpbtns .btn{padding:8px 7px;font-size:15px}.dock #rpPlay{min-width:62px}#rpPrev,#rpNext{min-width:34px}.dock .rpbtns .seg.spd button{min-width:0;padding:0 8px;font-size:14px}}
+@media (max-width:560px){.rpbtns{gap:5px}.rpbtns .btn{padding:8px 7px;font-size:15px}.dock #rpPlay{min-width:62px}#rpPrev,#rpNext{min-width:34px}.dock .rpbtns .seg.spd button{min-width:0;padding:0 8px;font-size:14px}}
 @media (min-width:641px){.dock.rp{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto}.dock.rp .rpstrip{grid-column:2;grid-row:1}.dock.rp .bar{grid-column:3;grid-row:1}.dock.rp .rpbtns{grid-row:2}.dock.rp #msg{-webkit-line-clamp:2;height:2.6em}}
 .dock.rp .phase{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:380px){.rpbtns{gap:4px}.rpbtns .btn{padding:8px 5px;font-size:14px}.dock #rpPlay{min-width:52px}#rpPrev,#rpNext{min-width:30px}.dock .rpbtns .seg.spd button{padding:0 6px;font-size:13px}}
+/* phone on its side: the theme choice shares the menu's first row, so every menu item fits without scrolling */
+@media (max-height:460px){.menu{width:min(400px,calc(100% - 16px));top:56px;max-height:calc(100% - 60px);gap:8px;padding:10px 12px}.menu .row:first-child{min-height:38px;align-items:center}.menu .themerow{position:absolute;right:12px;top:10px}.menu .themerow .muted{display:none}.menu .btn,.menu .grid2 .btn{min-height:38px;padding:6px 10px}}
+@media (max-width:380px){.captag{padding:0 7px;gap:4px;font-size:13px}}
+/* quick repeated taps on the buttons don't zoom the page */
+.dock button,.iconbtn,.chip,.cardbtn{touch-action:manipulation}
