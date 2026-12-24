@@ -178,3 +178,6 @@ ol.log li.flag{color:var(--gold);font-weight:500}
 .players .pl.b .inc em{color:var(--blue)}.players .pl.r .inc em{color:var(--red)}
 @media (max-width:380px){.players .pl{max-width:158px}.evb{padding:0 6px;gap:4px}.evb .evt{width:22px}}
 .players .mc{width:15px;height:19px;margin-right:7px;font-size:12px}
+/* odds badge: Blitz chance, then troops left and the true-dice chance, on its own line so it never reaches the player boxes */
+.odds{gap:9px;padding:0 11px}.odds b{font-weight:700}.odds .osub{display:flex;flex-direction:column;align-items:flex-start;font:600 13px/1.2 var(--display);color:var(--muted);white-space:nowrap}
+.odds.ghost{visibility:hidden}

@@ -224,8 +224,11 @@ function btn(label,fn,cls,dis){const b=document.createElement('button');b.classN
 function seg(){const d=document.createElement('div');d.className='seg';d.setAttribute('role','group');d.setAttribute('aria-label','Troops per tap');[['1','1'],['5','5'],['all','All']].forEach(([v,l])=>{const b=document.createElement('button');b.textContent=l;b.setAttribute('aria-pressed',amount===v);b.onclick=()=>{amount=v;render();};d.appendChild(b);});return d;}
 function tgtOK(){return phase==='attack'&&!paused&&ctx&&S&&sel>=0&&tgt>=0&&S.o[sel]===HUMAN&&S.t[sel]>=2&&S.o[tgt]===SEER&&ctx.adj[sel].includes(tgt);}
 function pct(p){return p>=1-1e-9?'100%':p<=0?'0%':p>0.995?'>99%':p<0.005?'<1%':Math.round(p*100)+'%';}
-function oddsText(){const a=S.t[sel]-1,d=S.t[tgt],b=bbBattle(a,d,isCap(tgt));let ea=0,ed=0;for(let i=1;i<=a;i++)ea+=i*b.w[i];for(let j=1;j<=d;j++)ed+=j*b.l[j];const lose=1-b.p;
- return 'Blitz '+a+' against '+d+': '+pct(b.p)+' to win'+(b.p>0?', about '+Math.round(ea/b.p)+' left':'')+(lose>0.005&&b.p<0.995?'; if it fails, about '+Math.max(1,Math.round(ed/lose))+' defend':'');}
+function odds(){const a=S.t[sel]-1,d=S.t[tgt],cap=isCap(tgt),b=bbBattle(a,d,cap);let ea=0,ed=0;for(let i=1;i<=a;i++)ea+=i*b.w[i];for(let j=1;j<=d;j++)ed+=j*b.l[j];const lose=1-b.p;
+ return{a,d,p:b.p,left:b.p>0?Math.max(1,Math.round(ea/b.p)):0,def:lose>0.005&&b.p<0.995?Math.max(1,Math.round(ed/lose)):0,dice:tzMap()?null:trueP(a,d,cap)};}
+function showOdds(){const O=$('odds'),ok=tgtOK();O.hidden=!ok&&!showBonus;O.classList.toggle('ghost',!ok);if(!ok){O.innerHTML='';O.removeAttribute('aria-label');return;}
+ const q=odds();O.innerHTML='<b>'+esc(pct(q.p))+'</b><span class="osub">'+(q.left?'<span>~'+q.left+' left</span>':'')+(q.dice===null?'':'<span>true '+esc(pct(q.dice))+'</span>')+'</span>';
+ O.setAttribute('aria-label','Blitz '+q.a+' against '+q.d+': '+pct(q.p)+' to win'+(q.left?', about '+q.left+' left if it wins':'')+(q.def?'; if it fails, about '+q.def+' defend':'')+(q.dice===null?'':'. Rolling true dice to the end: '+pct(q.dice)+' to win')+'.');}
 function render(){kappaDraftEval();if(tgt>=0&&!tgtOK())tgt=-1;const D=frames&&fi>=0&&fi<frames.length?frames[fi]:S;const showHl=frames&&fi>=0&&fi<frames.length?frames[fi].hl:hl;
  KEYS.forEach((k,i)=>{const g=shapes[i],c=circ[i],t=ctext[i];const live=ctx?liveSet.has(i):true;if(capMk[i])capMk[i].style.display='none';if(capPoly[i])capPoly[i].style.display='none';labels[i].style.opacity=live?1:0.45;labels[i].style.display=showNames?'':'none';if(flakes[i])flakes[i].style.display=live?'none':'';const sc=showBonus?colOf(contOf(i)):(MAP==='sw'?'var(--line)':'var(--ink)');g.style.stroke=sc;g.setAttribute('stroke-width',MAP==='sw'?(showBonus?1.8:0.6):(showBonus?6:2.5));
   if(!live){g.style.fill='var(--blizz)';g.style.fillOpacity=1;g.setAttribute('stroke-dasharray','2 2');c.setAttribute('r',0);t.textContent='';return;}
@@ -257,7 +260,7 @@ function render(){kappaDraftEval();if(tgt>=0&&!tgtOK())tgt=-1;const D=frames&&fi
  const capU=capUndo&&!blueBot()&&((phase==='capital'&&CAPOF[HUMAN]>=0)||(phase==='deploy'&&turnNo===0&&!hist.length));
  if(['draft','place','deploy','attack','fortify'].includes(phase)&&hist.length)bar.appendChild(btn('Undo',undo));else if(capU)bar.appendChild(btn('Undo',undoCap));
  if(paused){bar.innerHTML='';m='Paused.';bar.appendChild(btn('Resume',()=>setPause(false),'primary'));}
- {const O=$('odds');if(tgtOK()){O.hidden=false;O.textContent=pct(bbBattle(S.t[sel]-1,S.t[tgt],isCap(tgt)).p);O.setAttribute('aria-label',oddsText());}else O.hidden=true;}
+ showOdds();
  $('phase').textContent=ph;$('msg').textContent=m;$('msg').hidden=!m;const BN=$('banner');if(phase==='over'){BN.hidden=false;BN.textContent=winner===HUMAN?(blueBot()?BNAME()+' Wins!':'Victory!'):OPP()+' Wins!';BN.className='banner '+(winner===HUMAN?'win':'lose')+(BN.textContent.length>16?' long':'');}else BN.hidden=true;
  const CB=$('cardsBtn');if(ctx&&S&&!['setup','draft'].includes(phase)){CB.hidden=false;CB.textContent=hands[HUMAN].length;CB.setAttribute('aria-label','Your cards: '+hands[HUMAN].length);CB.setAttribute('aria-pressed',cardsOpen);CB.classList.toggle('ready',!!bestSet(HUMAN));}else CB.hidden=true;
  const LG=$('legend');if(showBonus){LG.hidden=false;const B=MAP==='sw'?SW_BONUS:BIG[MAP].bonus;LG.innerHTML=Object.keys(B).map(c=>'<span><i style="border-color:'+colOf(c)+'"></i>'+c+' +'+B[c]+'</span>').join('');}else LG.hidden=true;
