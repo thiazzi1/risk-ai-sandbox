@@ -189,3 +189,18 @@ ol.log li.flag{color:var(--gold);font-weight:500}
 /* Capital Conquest sign beside the round: grey = not yet, outlined = this round's end, gold = live */
 .captag{gap:6px;padding:0 10px;font-size:14px;color:var(--muted);white-space:nowrap}.captag svg{width:15px;height:15px;flex:none;fill:currentColor}
 .captag[data-st="soon"]{border-color:var(--gold);color:var(--ink)}.captag[data-st="live"]{border-color:var(--gold);background:var(--arrow);color:#13212B}
+/* replay: message with Exit beside it, the game strip, then the buttons. The message keeps a fixed height, so nothing moves under your finger while you drag */
+.rpbox{display:contents}
+.rpstrip{position:relative;height:48px;border:1px solid var(--line);border-radius:10px;background:var(--surface);cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;padding:5px 12px}
+.rpstrip:focus-visible{outline:2px solid var(--blue);outline-offset:2px}.rpstrip svg{width:100%;height:100%;pointer-events:none}
+.rpstrip::after{content:none}.rpstrip i{position:absolute;top:0;bottom:0;width:0;pointer-events:none}
+.rpstrip i::before{content:"";position:absolute;left:-2px;top:-3px;bottom:-3px;width:4px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 1.5px var(--surface)}
+.rpstrip i::after{content:"";position:absolute;left:-8px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 2px var(--surface)}
+.rpbtns{display:flex;gap:6px;align-items:center}.rpbtns .btn{padding:8px 10px;white-space:nowrap}#rpPrev,#rpNext{min-width:40px;font-size:20px;line-height:1}.dock #rpPlay{min-width:74px;order:0}.rpbtns .seg.spd{margin-left:auto}
+.dock.rp{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:start}
+.dock.rp .status{grid-column:1;grid-row:1}.dock.rp .bar{grid-column:2;grid-row:1;width:auto;align-self:start}.dock.rp .rpstrip{grid-column:1/-1;grid-row:2}.dock.rp .rpbtns{grid-column:1/-1;grid-row:3}
+.dock.rp #msg{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;height:3.9em}
+@media (max-width:420px){.rpbtns{gap:5px}.rpbtns .btn{padding:8px 7px;font-size:15px}.dock #rpPlay{min-width:62px}#rpPrev,#rpNext{min-width:34px}.dock .rpbtns .seg.spd button{min-width:0;padding:0 8px;font-size:14px}}
+@media (min-width:641px){.dock.rp{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) auto}.dock.rp .rpstrip{grid-column:2;grid-row:1}.dock.rp .bar{grid-column:3;grid-row:1}.dock.rp .rpbtns{grid-row:2}.dock.rp #msg{-webkit-line-clamp:2;height:2.6em}}
+.dock.rp .phase{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:380px){.rpbtns{gap:4px}.rpbtns .btn{padding:8px 5px;font-size:14px}.dock #rpPlay{min-width:52px}#rpPrev,#rpNext{min-width:30px}.dock .rpbtns .seg.spd button{padding:0 6px;font-size:13px}}

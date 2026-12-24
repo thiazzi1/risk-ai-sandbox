@@ -40,7 +40,10 @@
 <aside class="drawer" id="logPanel" hidden><div class="dhead"><h2>Battle log</h2><button class="btn" id="copyBtn">Copy</button><button class="btn" id="logClose" aria-label="Close log">Close</button></div><textarea id="copyBox" readonly hidden aria-label="Battle log text"></textarea><p class="lossline" id="lossLine"></p><ol class="log" id="log"></ol></aside>
 <aside class="drawer" id="diaryPanel" hidden><div class="dhead"><h2>Battle diary</h2><button class="btn" id="diaryClose" aria-label="Close diary">Close</button></div><div class="diarybody" id="diaryBody"></div><textarea id="diaryBox" readonly hidden aria-label="Copied diary text"></textarea></aside>
 </div>
-<div class="dock"><div class="status" aria-live="polite"><div class="phase" id="phase"></div><div id="msg"></div></div><div class="bar" id="bar"></div></div>
+<div class="dock"><div class="status" aria-live="polite"><div class="phase" id="phase"></div><div id="msg"></div></div><div class="rpbox" id="rpBox" hidden>
+<div class="rpstrip" id="rpStrip" role="slider" tabindex="0" aria-label="Replay position"><svg id="rpSvg" viewBox="0 0 1000 100" preserveAspectRatio="none" aria-hidden="true"></svg><i id="rpCur"></i></div>
+<div class="rpbtns" id="rpBtns"><button class="btn" id="rpPrevT" aria-label="Previous turn">« Turn</button><button class="btn" id="rpPrev" aria-label="Back one move">‹</button><button class="btn primary" id="rpPlay">Play</button><button class="btn" id="rpNext" aria-label="Forward one move">›</button><button class="btn" id="rpNextT" aria-label="Next turn">Turn »</button></div>
+</div><div class="bar" id="bar"></div></div>
 </div>
 <script src="js/claude-shim.js?v=1224a"></script>
 <script src="js/engine.js?v=1224a"></script>
