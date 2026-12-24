@@ -1,7 +1,9 @@
 // ================= Neural-network players (formats a4, c1, z1) =================
 // Supports Float16 (dtype:"f16"), Float32, and Int8 (z1) binary weight files.
 const NNB={MOVEIN:[0,0.25,0.5,0.75,1],MOVEIN_BUT:[0,0,0,0,0,2,3],DEP_STEPS:8,KINDS:['deploy','attack','movein','fortify','trade','draft','place','capital'],DEP_SPLIT:0.25};
-const nnFmt=()=>{if(NNW&&NNW.__fmt==='z1')return'z1';const n=NNW['inp.weight'].s[1];if(n===59+nnMap().C)return'a4';if(n===59+nnMap().C+18)return'c1';if(n===55)return's3';throw new Error('unknown network format ('+n+' inputs)');};
+const nnFmt=()=>{if(NNW&&NNW.__fmt==='z1')return'z1';const n=NNW['inp.weight'].s[1];if(n===59+nnMap().C)return'a4';if(n===59+nnMap().C+18||nnAcc())return'c1';if(n===55)return's3';throw new Error('unknown network format ('+n+' inputs)');};
+// 24 Dec (Alpha JV2): 6 more inputs per territory and 4 per attack saying which stacks can reach what; its odds inputs are plain Balanced Blitz
+const nnAcc=()=>!!(NNW&&NNW['inp.weight']&&NNW['inp.weight'].s[1]===59+nnMap().C+24);
 const nnHas=head=>!!(NNW&&NNW[head+'.0.weight']);
 function nnChunk(c,R){const v=[1,2,3,R/4,R/2,3*R/4,R][c];return Math.max(1,Math.min(R,Math.floor(v+0.5)));}
 function nnMoveinAmount(c,a,mn){return NNB.MOVEIN_BUT[c]?Math.max(mn,a-NNB.MOVEIN_BUT[c]):mn+Math.round(NNB.MOVEIN[c]*(a-mn));}
@@ -103,12 +105,28 @@ function nnFeatures(st){const M=nnMap(),N=M.N,C=M.C,{o,t,p}=st;const fmt=nnFmt()
    out.extra.push(nnCat(cent[i],Float32Array.from([dAny/8*side,dBig/8*side,sBig/30*side,dTop/8*side,
     H?H.hd[i]/30*live[i]:0,H?H.hc[i]*live[i]:0,H?H.hdt[i]/30*live[i]:0])));}
   if(fmt==='c1'){// my / their capital, the odds as really played (slow rolls, capital odds), attackers for a certain capture, troops still needed to be safe
-   const T=nnC1T();const L=(n,c,a,d)=>(c?T[n+'c']:T[n])[nnCl(a)][nnCl(d)];
-   for(let i=0;i<N;i++){let so=0,sh=0,si=0,am=0;for(const j of M.adj[i]){if(!opp(i,j))continue;so=Math.max(so,L('SP',capany(j),tr[i]-1,tr[j]));sh=Math.max(sh,L('SP',capany(i),tr[j]-1,tr[i]));
-     si=Math.max(si,L('SP',capany(i),tr[j]-1+incOf(j),tr[i]));am=Math.max(am,tr[j]-1+incOf(j));}
+   const T=nnC1T(),SPn=nnAcc()?'P':'SP';const L=(n,c,a,d)=>(c?T[n+'c']:T[n])[nnCl(a)][nnCl(d)];
+   for(let i=0;i<N;i++){let so=0,sh=0,si=0,am=0;for(const j of M.adj[i]){if(!opp(i,j))continue;so=Math.max(so,L(SPn,capany(j),tr[i]-1,tr[j]));sh=Math.max(sh,L(SPn,capany(i),tr[j]-1,tr[i]));
+     si=Math.max(si,L(SPn,capany(i),tr[j]-1+incOf(j),tr[i]));am=Math.max(am,tr[j]-1+incOf(j));}
     const need=(capany(i)?T.MINAc:T.MINA)[nnCl(tr[i])]*live[i]/30;const hold=(capany(i)?T.HOLDc:T.HOLD)[nnCl(am)];const gap=Math.max(0,hold-tr[i])*(am>0?1:0)*(me[i]+op[i])/30;
-    out.extra[i]=nnCat(out.extra[i],Float32Array.from([capm[i],capo[i],so,sh,si,need,gap]));}}}
+    out.extra[i]=nnCat(out.extra[i],Float32Array.from([capm[i],capo[i],so,sh,si,need,gap]));}
+   if(nnAcc()){out.acc=nnAccess(M,me,op,tr);for(let i=0;i<N;i++)out.extra[i]=nnCat(out.extra[i],out.acc.x[i]);}}}
  return out;}
+// stack access (train.py Features.access): a stack can get to every enemy territory joined to it through the enemy's own territories
+function nnAccess(M,me,op,tr){const N=M.N,isl=new Int16Array(N).fill(-1),groups=[];// islands: joined territories of one side
+ for(let s=0;s<N;s++){const side=me[s]?me:op[s]?op:null;if(!side||isl[s]>=0)continue;const g=groups.length,q=[s];isl[s]=g;for(let k=0;k<q.length;k++)for(const w of M.adj[q[k]])if(side[w]&&isl[w]<0){isl[w]=g;q.push(w);}groups.push(q);}
+ const R=[];for(let i=0;i<N;i++){const r=new Uint8Array(N),other=me[i]?op:op[i]?me:null;if(other)for(const j of M.adj[i])if(other[j]&&!r[j])for(const k of groups[isl[j]])r[k]=1;R.push(r);}
+ let nMe=0,nOp=0,tm=0,to=0,bm=-1,bo=-1;for(let i=0;i<N;i++){nMe+=me[i];nOp+=op[i];if(tr[i]*me[i]>bm){bm=tr[i]*me[i];tm=i;}if(tr[i]*op[i]>bo){bo=tr[i]*op[i];to=i;}}
+ const zero=new Uint8Array(N),rm=nMe?R[tm]:zero,ro=nOp?R[to]:zero,x=[];
+ for(let i=0;i<N;i++){let troops=0,terr=0,threat=0;for(let j=0;j<N;j++){if(R[i][j]){troops+=tr[j];terr++;}if(R[j][i]&&tr[j]>threat)threat=tr[j];}
+  const can=tr[i]>=2?1:0,side=me[i]*nOp+op[i]*nMe;x.push(Float32Array.from([troops*can/50,terr*can/Math.max(1,side),rm[i],ro[i],(nMe&&i===tm?1:0)+(nOp&&i===to?1:0),threat>=2?threat/30:0]));}
+ return{x,isl,groups,tm,to,ro,tr,me,op};}
+// per attack, if it takes w: extra troops / territories of mine their biggest stack could then get to (minus what it had if this kills it),
+// whether that opens my biggest stack to it, and their troops I could go on to from there
+function nnAccessAttack(M,A,w){const N=M.N,{isl,groups,tm,to,ro,tr,me}=A,mg=new Uint8Array(N);for(const j of M.adj[w])if(me[j]&&!mg[j])for(const k of groups[isl[j]])mg[k]=1;
+ let opens=0;for(const k of M.adj[to])if(k===w||mg[k])opens=1;const kill=w===to?1:0;let aT=0,aN=0,top=0;
+ if(kill){for(let k=0;k<N;k++)if(ro[k]){aT-=tr[k];aN--;}}else if(opens){aN=1;for(let k=0;k<N;k++)if(mg[k]&&!ro[k]){aT+=tr[k];aN++;if(k===tm)top=1;}}
+ let on=-tr[w];for(const k of groups[isl[w]])on+=tr[k];return[aT/50,aN/20,top,on/50];}
 // the graph body: returns per-territory states h and the board summary g
 // the graph body: returns per-territory states h and the board summary g (reusing scratch buffers)
 let NN_SCR=null;
@@ -143,7 +161,7 @@ function nnDecide(st){const F=nnFeatures(st);const{h,g}=nnBody(F);const out={val
  else if(st.kind==='attack'){out.logits=st.cand.map(([f,w])=>{const a=st.t[f]-1,d=st.t[w],P=nnLook('P',a,d);
    const base=[P,nnLook('ES',a,d)/30,nnLook('ED',a,d)/30,nnLook('WS',a,d)/30,P>=1-1e-6?1:0];
    if(F.fmt==='c1'){const T=nnC1T(),M=nnMap(),cw=(F.CP[0]===w||F.CP[1]===w)?1:0;const me2=Float32Array.from(F.me),op2=Float32Array.from(F.op);me2[w]=1;op2[w]=0;
-    base.push((cw?T.SPc:T.SP)[nnCl(a)][nnCl(d)],(cw?T.Pc:T.P)[nnCl(a)][nnCl(d)],(nnIncSide(M,op2,F.live,F.CP)-F.incOp)/5,(nnIncSide(M,me2,F.live,F.CP)-F.incMe)/5,cw);}
+    const SP=nnAcc()?[T.P,T.Pc]:[T.SP,T.SPc];base.push(SP[cw][nnCl(a)][nnCl(d)],(cw?T.Pc:T.P)[nnCl(a)][nnCl(d)],(nnIncSide(M,op2,F.live,F.CP)-F.incOp)/5,(nnIncSide(M,me2,F.live,F.CP)-F.incMe)/5,cw);if(F.acc)base.push(...nnAccessAttack(M,F.acc,w));}
    return nnCat(h[f],h[w],g,Float32Array.from(base));});
    // 13 Dec (Kappa SW11g): logits = [blitz j ... | stop | one roll j ...]; one roll j = att_pair(z) + att_one(z), only when st.oneOK
    const zs=out.logits,sc=zs.map(z=>nnMlp('att_pair',z)[0]);out.logits=sc.concat([nnLin('att_stop',g)[0]]);
@@ -227,9 +245,9 @@ function finishPlan(S,p,ctx,R,target=-1){if(tzMap())return null;const t0=Date.no
  let used=0;for(const i of ctx.live)used+=out.dep[i];if(R>used)out.dep[out.steps[0][0]]+=R-used;return out;}
 // slow rolling (models with slow:true): true random dice, one roll at a time, whenever they give a better chance to take the
 // territory than Balanced Blitz, blitzing the rest once Blitz is better (as Seer 6 Lite does); otherwise an ordinary blitz
-const SLOW_ALL=true;// every neural bot slow-rolls when true dice give the better chance (not on True Zero dice maps)
+const SLOW_ALL=true;// every neural bot slow-rolls when true dice give the better chance (not on True Zero dice maps), except noSlow:true (Alpha JV2)
 function nnAtt(S,f,w,rng){const a=S.t[f]-1,d=S.t[w],cap=isCap(w);LAST_SWITCH=null;
- if(tzMap()||!SLOW_ALL&&(!NN_MODELS[BOT]||!NN_MODELS[BOT].slow)||a<1||trueP(a,d,cap)<=bbBattle(a,d,cap).p){LAST_DICE=tzMap()?'tz':'bb';return attack(S,f,w,rng);}
+ if(tzMap()||NN_MODELS[BOT]&&NN_MODELS[BOT].noSlow||!SLOW_ALL&&(!NN_MODELS[BOT]||!NN_MODELS[BOT].slow)||a<1||trueP(a,d,cap)<=bbBattle(a,d,cap).p){LAST_DICE=tzMap()?'tz':'bb';return attack(S,f,w,rng);}
  LAST_DICE='true';const r=trueBlitz(a,d,rng,cap),ra=(r/1000)|0,rd=r%1000;if(rd===0){S.o[w]=S.o[f];S.t[w]=ra;S.t[f]=1;return true;}S.t[f]=1;S.t[w]=rd;return false;}
 // one round of true dice (13 Dec, the att_one head): attacker up to 3 dice, defender up to 2 (3 on a capital); returns true on capture
 function nnRollOnce(S,f,w,rng){LAST_DICE='one';LAST_SWITCH=null;const ad=Math.min(3,S.t[f]-1),dd=Math.min(isCap(w)?3:2,S.t[w]),die=()=>1+((rng()*6)|0);
@@ -243,7 +261,7 @@ function anyFinishPlan(S,p,ctx,R,turn){const capT=capFinishTarget(S,p,turn);if(c
 function finishTradeHelps(S,p,ctx,R,turn=0){return finishOn()&&!anyFinishPlan(S,p,ctx,R,turn)&&!!anyFinishPlan(S,p,ctx,R+tradeVal(S.k),turn);}
 function nnTurn(S,p,ctx,rng,extra,first,turn,rec,cards,hist){if(!NNW)throw new Error('neural network weights not loaded');
  const R=income(S,p,ctx)+extra;if(finishOn()){const fp=anyFinishPlan(S,p,ctx,R,turn);if(fp){runFinish(S,p,ctx,rng,fp.plan,rec,fp.target);return;}}const base={p,first,turn,cards:cards||NN_NOCARDS,hist:hist||null};
- const A4=nnFmt()==='a4'||nnHas('att_whittle');// deploy in steps and use the 7 fortify sizes, as in training (the Kappa nets still take the older branch)
+ const A4=nnFmt()==='a4'||nnHas('att_whittle')||nnAcc();// deploy in steps and use the 7 fortify sizes, as in training (the Kappa nets still take the older branch)
  if(A4){let left=R;for(let step=0;step<NNB.DEP_STEPS&&left>0;step++){const d=nnDecide({...base,kind:'deploy',o:S.o,t:S.t,r:left});const i=nnArgmax(d.logits);const conf=rec?nnTopProb(d.logits,i):null;
    const n=step===NNB.DEP_STEPS-1?left:nnChunk(nnArgmax(d.amt(i)),left);S.t[i]+=n;left-=n;rec&&rec('deploy',i,-1,n,0,false,conf!=null?{conf}:null);}}
  else{const dl=nnDecide({...base,kind:'deploy',o:S.o,t:S.t,r:R}).logits;let mx=-Infinity;for(const v of dl)if(v>mx)mx=v;const ex=dl.map(v=>v===-Infinity?0:Math.exp(v-mx));const se=ex.reduce((a,b)=>a+b,0);

@@ -58,6 +58,17 @@
       "ver": "Kappa FR2 (Capital Conquest, France: Kappa CA2 r40 moved onto France, 70 rounds of stage-1 self-play with shaping rewards, then 20 rounds on the game result alone; gated at 57.7% / 57.5% vs port over 2,000 games each; stop-part-way rolls)"
     },
     {
+      "key": "jv2-dom",
+      "name": "Alpha JV2",
+      "map": "mi",
+      "hdr": "weights/jv2-dom.json",
+      "bin": "weights/jv2-dom.bin",
+      "placeTop": true,
+      "finish": true,
+      "noSlow": true,
+      "ver": "Alpha JV2 (World Domination, Jules Verne: copy of Seer 6 Lite, a light pass over Sterling\u2019s moves, 5 rounds from his positions, then 60 rounds of self-play with stack-access inputs; 78% vs the Seer 6 Lite copy and 51.9% vs Alpha JV1 over 2,000 games each; no slow rolls or whittles)"
+    },
+    {
       "key": "jv-dom",
       "name": "Alpha JV1",
       "map": "mi",
