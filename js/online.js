@@ -102,7 +102,7 @@ function answered(m){if(view!=='join')return;if(m.t==='bye')return lobby('That g
  if(m.t==='go'&&typeof m.key==='string'&&/^risk1v1-[a-z0-9]{8,40}$/.test(m.key)){G=fresh(1,m.key,joining.cfg,joining.name);me.opp=G.opp;for(const x of found.values())if(x!==joining)shut(x.c);startBeat();dial();}}
 async function openGame(c){const cfg=c||readForm();if(!okCfg(cfg))return;if(BIG[cfg.map]&&BIG[cfg.map].noBlizz)cfg.blizz='off';closeAll();screen('wait');awake(true);const g=G=fresh(0,'risk1v1-'+rnd(16),cfg,'');
  page('<h2>Your game is open</h2><p class="netset"><b>'+esc(title(cfg))+'</b><small>'+esc(details(cfg))+'</small></p><p class="muted">It’s on the list under Online, and anybody can tap to join. Keep this page open while you wait.</p>');render();
- try{await lib();}catch(e){if(G===g)lobby(OFFLINE);return;}if(G!==g||view!=='wait')return;listen();claim(0);startBeat();}
+ try{await lib();}catch(e){if(G===g)lobby(OFFLINE);return;}if(G!==g||view!=='wait')return;listen();const first=()=>G===g&&view==='wait'&&!slot;peer.on('open',()=>{if(first())claim(0);});peer.err=()=>{if(first())lobby(OFFLINE);};startBeat();}
 // the numbered place on the list, given back as soon as the game starts
 function claim(n){const p=slot=mk(ADDR(n));let ready=false;p.on('open',()=>{if(p!==slot)return;ready=up=true;render();});
  p.err=e=>{if(p!==slot)return;if(e.type==='unavailable-id'){const next=ready?0:n+1;kill(p);if(next<SLOTS)claim(next);else lobby('All the places for open games are taken. Join one of those, or try again in a minute.');}else if(!ready){kill(p);lobby(OFFLINE);}};
@@ -131,7 +131,7 @@ function beat(){if(!G||gone)return;if(document.hidden&&tRun)tick();
 function listen(){if(peer&&!peer.destroyed){if(peer.disconnected)wake();return;}const p=peer=mk(G.key,{token:G.tok});
  p.on('connection',c=>{c.on('data',m=>{if(p===peer)got(c,m);});c.on('close',()=>{if(conn===c){conn=null;lost();}});});}
 function dial(){if(linked||dialing||!G||G.role!==1)return;if(!peer||peer.destroyed)peer=mk();
- peer.err=()=>{const c=dialing;dialing=null;shut(c);};if(peer.disconnected)return wake();if(!peer.open)return;
+ peer.err=e=>{if(e.type==='peer-unavailable'&&!String(e.message).includes(G?G.key:'-'))return;const c=dialing;dialing=null;shut(c);};if(peer.disconnected)return wake();if(!peer.open)return;
  const c=peer.connect(G.key,{reliable:true});if(!c)return;dialing=c;const t=setTimeout(()=>{if(dialing===c){dialing=null;shut(c);}},10000);
  c.on('open',()=>{clearTimeout(t);if(dialing!==c)return shut(c);dialing=null;take(c);send(hello());});
  c.on('data',m=>got(c,m));c.on('close',()=>{clearTimeout(t);if(dialing===c)dialing=null;if(conn===c){conn=null;lost();}});}
