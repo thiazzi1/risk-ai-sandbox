@@ -21,7 +21,7 @@ Line-delimited JSON (**1 line per game**):
 | `ts` | ISO string | Start timestamp (`u` optional updated timestamp when `r == "na"`) |
 | `m` | string | Map ID (`sw`, `br`, `ca`, `fr`, `sm`, `mi`, `mr`, or any future `maps/<id>.json`) |
 | `md` | `"caps"` \| `"dom"` | Game mode (Capital Conquest or World Domination) |
-| `b` | string | Short opponent bot name (e.g. `"Caps Castle 2"`, `"Caps Untrained"`; before 24 Dec 2026 `"Kappa CA2"`, `"Seer C1"`) |
+| `b` | string | Short opponent bot name (e.g. `"Kappa CA2"`, `"Seer C1"`) |
 | `fm` | `0` \| `1` | First mover (`0` = You/Blue, `1` = Bot/Red) |
 | `r` | `"win"` \| `"loss"` \| `"na"` | Result from human's POV |
 | `by` | string | Optional ending reason: `"elim"`, `"caps"`, `"claimed"`, `"resigned"` |

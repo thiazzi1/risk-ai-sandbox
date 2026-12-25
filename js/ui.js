@@ -3,9 +3,7 @@ const NNS3=()=>NN_MODELS[BOT]&&typeof nnFmt==='function'&&NNW&&nnFmt()!=='v2';
 // your last turn, as the Alpha 4 networks see it: the board when it started and what you deployed
 let NN_H=null;const nnHist=()=>NN_H?{hd:Array.from(NN_H.dep),hc:Array.from(S.o,(v,i)=>v!==NN_H.o0[i]?1:0),hdt:Array.from(S.t,(v,i)=>v-NN_H.t0[i])}:null;
 const nnCards=p=>{const h=hands[p];return{c:[hands[0].length,hands[1].length],tv:tradeVal(S.k),hand:[0,1,2,3].map(s=>h.filter(c=>c.s===s).length),ht:h.filter(c=>c.t>=0).map(c=>c.t)};};const NNWC={};
-// display names of the two bots without weights: Seer 6 Lite and Seer C1
-const RULE_BOTS={seer:'World Dom Untrained',seerc1:'Caps Untrained'};
-const OPP=()=>NN_MODELS[BOT]?NN_MODELS[BOT].name:RULE_BOTS[REDK==='seerc1'?'seerc1':'seer'];let NAME=i=>MAP==='sw'?E.TERR[KEYS[i]][0]:BIG[MAP].name[KEYS[i]];
+const OPP=()=>NN_MODELS[BOT]?NN_MODELS[BOT].name:(REDK==='seerc1'?'Seer C1':'Seer Bot');let NAME=i=>MAP==='sw'?E.TERR[KEYS[i]][0]:BIG[MAP].name[KEYS[i]];
 const $=id=>document.getElementById(id),svg=$('map'),NS='http://www.w3.org/2000/svg';
 function el(t,a){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e;}
 let deck=[],discard=[],hands=[[],[]],capTurn=false,pickCards=[],hist=[],fortBase=null;
@@ -125,7 +123,7 @@ function nnEnsure(done){const M=NN_MODELS[BOT];if(NNWC[BOT]){NNW=NNWC[BOT];done(
   const buf=new Uint8Array(got);let o=0;for(const p of parts){buf.set(p,o);o+=p.length;}return buf.buffer;}).then(raw=>{if(M.bin.endsWith('.bin'))return raw;label('Loading the network… unpacking');const txt=new TextDecoder().decode(raw).trim();const bin=Uint8Array.from(atob(txt),c=>c.charCodeAt(0));return bin.buffer;}).then(buf=>{NNWC[key]=(M.int8?nnLoadInt8(hdr,buf):nnLoadBin(hdr,buf));label('Start game');done();})).catch(fail);}
 // Blue player: "you", or a bot for this map (watch mode). Watched games are not saved to the diary or the logs.
 let BLUE='you',FRAME_P=1,NN_R=null;const blueBot=()=>BLUE!=='you';
-const BNAME=()=>(NN_MODELS[BLUE]?NN_MODELS[BLUE].name:RULE_BOTS[BLUE==='seerc1'?'seerc1':'seer'])+' (Blue)';
+const BNAME=()=>(NN_MODELS[BLUE]?NN_MODELS[BLUE].name:(BLUE==='seerc1'?'Seer C1':'Seer Bot'))+' (Blue)';
 function withBot(k,fn){const sb=BOT,sw=NNW;BOT=k;NNW=NN_MODELS[k]?NNWC[k]:null;try{return fn();}finally{BOT=sb;NNW=sw;}}
 const histR=()=>NN_R?{hd:Array.from(NN_R.dep),hc:Array.from(S.o,(v,i)=>v!==NN_R.o0[i]?1:0),hdt:Array.from(S.t,(v,i)=>v-NN_R.t0[i])}:null;
 function blueDraft(){return withBot(BLUE,()=>NN_MODELS[BLUE]?(zIsZ()?zDraftPick(S,HUMAN,first,free):nnDraftPick(S,HUMAN,first,free)):seerPick(HUMAN));}
@@ -144,12 +142,12 @@ function blueTurn(){const p=HUMAN;FRAME_P=HUMAN;phase='seer';frames=[];fi=-1;ren
 function endBlue(){frames=null;hl=null;if(turnNo>=5&&capWinner()>=0&&alive(S,SEER,ctx)){finish(capWinner(),'capitals');return;}if(!alive(S,SEER,ctx)){finish(HUMAN);return;}if(turnNo>=6&&capWinner()===HUMAN){finish(HUMAN,'capitals');return;}if(S.cap){drawCard(HUMAN);noCardStreak[HUMAN]=0;}else noCardStreak[HUMAN]++;S.cap=0;turnNo++;beginTurn(SEER);}
 // Alternating: random for the first game, then the other player moves first each new game (remembered in this browser)
 let ALT_LAST=null;function altFirst(){let last=ALT_LAST;try{const v=localStorage.getItem('seerAltFirst');if(v!==null)last=+v;}catch(e){}const f=last===0||last===1?1-last:(Math.random()<0.5?HUMAN:SEER);ALT_LAST=f;try{localStorage.setItem('seerAltFirst',String(f));}catch(e){}return f;}
-async function newGame(){const selMap=$('optMap').value;if(!MAP_LOADED[selMap]){try{await ensureMap(selMap);}catch(e){const m=$('msg');if(m)m.textContent='Could not load map ('+e.message+')';return;}}REPLAY=[];EVAL=null;EVKEY='';RPPLAY=false;stopReplayTimer();NN_R=null;capUndo=null;REDK=$('optBot').value;C1_INTENT[0]=C1_INTENT[1]=-1;C1G=null;NN_H=null;zHbReset();NN_TOK++;NN_BUSY=false;BOT=$('optBot').value;BLUE=$('optBlue')?$('optBlue').value:'you';if(NN_MODELS[BLUE]&&!NNWC[BLUE]){const sb=BOT;BOT=BLUE;nnEnsure(()=>{BOT=sb;NNW=NNWC[sb]||null;newGame();});return;}if(!NN_MODELS[BOT])NNW=null;if(NN_MODELS[BOT]){const nm=NN_MODELS[BOT].map||'sw';if(selMap!==nm){const m=$('msg');if(m)m.textContent=NN_MODELS[BOT].name+' only plays '+(MAP_NAMES[nm]||nm)+'. Pick that map, or '+RULE_BOTS.seer+' as the opponent.';return;}if(NNW!==NNWC[BOT]||!NNW){nnEnsure(newGame);return;}}
+async function newGame(){const selMap=$('optMap').value;if(!MAP_LOADED[selMap]){try{await ensureMap(selMap);}catch(e){const m=$('msg');if(m)m.textContent='Could not load map ('+e.message+')';return;}}REPLAY=[];EVAL=null;EVKEY='';RPPLAY=false;stopReplayTimer();NN_R=null;capUndo=null;REDK=$('optBot').value;C1_INTENT[0]=C1_INTENT[1]=-1;C1G=null;NN_H=null;zHbReset();NN_TOK++;NN_BUSY=false;BOT=$('optBot').value;BLUE=$('optBlue')?$('optBlue').value:'you';if(NN_MODELS[BLUE]&&!NNWC[BLUE]){const sb=BOT;BOT=BLUE;nnEnsure(()=>{BOT=sb;NNW=NNWC[sb]||null;newGame();});return;}if(!NN_MODELS[BOT])NNW=null;if(NN_MODELS[BOT]){const nm=NN_MODELS[BOT].map||'sw';if(selMap!==nm){const m=$('msg');if(m)m.textContent=NN_MODELS[BOT].name+' only plays '+(MAP_NAMES[nm]||nm)+'. Pick that map, or Seer as the opponent.';return;}if(NNW!==NNWC[BOT]||!NNW){nnEnsure(newGame);return;}}
  clearTimeout(timer);stopTurnTimer();setPause(false,true);frames=null;if(selMap!==MAP)setMap(selMap);turnMs=$('optTimer').value==='off'?0:(+$('optTimer').value)*1000;pendCap=null;fortMv=null;noCardStreak=[0,0];TURN_TELEM={};turnStartMs=0;turnPausedMs=0;pauseAtMs=0;const o=$('optFirst').value;first=o==='you'?HUMAN:o==='seer'?SEER:o==='alt'?altFirst():(Math.random()<0.5?HUMAN:SEER);const PP=getBlizzPairs(MAP);const pair=$('optBlizz').value==='2'?PP[(Math.random()*PP.length)|0]:[];ctx=MAP==='sw'?makeCtx(pair):bigCtx(BIG[MAP],pair);liveSet=new Set(ctx.live);S={o:new Int8Array(NT).fill(-1),t:new Int16Array(NT),c:Int8Array.from([0,0]),k:0,cap:0,mv:-1,lost:[0,0]};free=new Set(ctx.live);buildDeck();hist=[];log=[];turnNo=0;CAPS=!!$('optMode')&&$('optMode').value==='caps';CAPSET=null;CAPOF=[-1,-1];winHow='elimination';sel=-1;adjust=null;winner=-1;hl=null;
  phase='draft';say(-1,(first===HUMAN?(blueBot()?BNAME()+' moves':'You move'):OPP()+' moves')+' first.'+(pair.length?' Blizzards on '+pair.map(k=>NAME(KEYS.indexOf(k))).join(' and ')+'.':''));startDiary(pair);
  if($('optDeal').value==='deal'){const a=[...free];for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]];}const fc=Math.ceil(a.length/2);a.forEach((t,i)=>S.o[t]=i<fc?first:1-first);free.clear();startPlace();}
  // Meta: both sides' territories picked alternately as the red bot would draft (a neural bot's own top picks; otherwise Seer's draft rules)
- else if($('optDeal').value==='meta'){const nnm=NNS3();let pk=first;while(free.size){const i=nnm?nnDraftPick(S,pk,first,free):seerPick(pk);S.o[i]=pk;free.delete(i);pk=1-pk;}say(-1,nnm?'Territories picked for both players by '+OPP()+'’s own draft choices.':'Territories picked for both players by '+RULE_BOTS.seer+'’s draft rules.');startPlace();}
+ else if($('optDeal').value==='meta'){const nnm=NNS3();let pk=first;while(free.size){const i=nnm?nnDraftPick(S,pk,first,free):seerPick(pk);S.o[i]=pk;free.delete(i);pk=1-pk;}say(-1,nnm?'Territories picked for both players by '+OPP()+'’s own draft choices.':'Territories picked for both players by Seer’s draft rules.');startPlace();}
  else{phase='draft';picker=first;draftStep();}}
 function seerPick(me=SEER){const op=1-me,isFirst=first===me;const byBc=(a,b)=>ctx.bc[a]-ctx.bc[b]||a-b;const lowest=arr=>arr.slice().sort(byBc)[0];
  const info=ctx.conts.filter(ct=>ct.m.length>=2).map(ct=>{const f=ct.m.filter(i=>free.has(i)),taken=ct.m.filter(i=>!free.has(i));return{f,taken,mine:taken.length>0&&taken.every(i=>S.o[i]===me),theirs:taken.length>0&&taken.every(i=>S.o[i]===op)};});
@@ -243,8 +241,6 @@ function resetPool(){sel=-1;adjust=null;let back=0;for(const i of ctx.live)if(S.
 // ----- render -----
 // a bot's line without its name in front, for places where the name is already shown
 function bareMsg(t,name){return t.startsWith(name+' ')?t.charAt(name.length+1).toUpperCase()+t.slice(name.length+2):t;}
-// in the player boxes a long name breaks after 'World Dom' or 'Caps', not inside the map's name
-const hudName=n=>{const m=/^(World Dom|Caps) (.+)$/.exec(n);return m?m[1].replace(' ','\u00A0')+' '+m[2].replace(/ (?!\()/g,'\u00A0'):n;};
 // Upright phones: when the player boxes would lie over the map, the map moves down below them (as far as there is room)
 function fitMap(){const H=svg.parentNode.clientHeight,W=svg.parentNode.clientWidth,vb=svg.viewBox.baseVal;let top=null,mh=0;
  if(ctx&&phase!=='setup'&&vb&&vb.width&&H>0){mh=Math.min(H-12,(W-12)*vb.height/vb.width);const mid=(H-mh)/2,P=$('score');
@@ -317,7 +313,7 @@ function render(){kappaDraftEval();if(tgt>=0&&!tgtOK())tgt=-1;const D=frames&&fi
   // next turn's troops if the board stays as it is: territories, bonuses and capitals, plus the second mover's 3 extra before its first turn (cards not counted)
   const nextInc=p=>income(D,p,ctx)+((RP?tnow<=0:turnNo===0)&&p!==first?3:0);const cards=p=>RP?D.h[p]:hands[p].length;
   const blk=(p,side)=>{const c=count(p,D);const st=drafting?c[0]+' territories':c[1]+' troops, '+c[0]+(c[1]>=100?' terr.':' territories');
-   return'<div class="pl '+(p===HUMAN?'b':'r')+(side?' right':'')+(act===p?' active':'')+'"><span class="who">'+(side?'2nd: ':'1st: ')+hudName(p===HUMAN?(blueBot()?BNAME():'You'):OPP())+'</span><span class="stat">'+(!drafting&&hands&&hands[p]?'<span class="mc" aria-label="'+cards(p)+' cards">'+cards(p)+'</span>':'')+st+'</span>'
+   return'<div class="pl '+(p===HUMAN?'b':'r')+(side?' right':'')+(act===p?' active':'')+'"><span class="who">'+(side?'2nd: ':'1st: ')+(p===HUMAN?(blueBot()?BNAME():'You'):OPP())+'</span><span class="stat">'+(!drafting&&hands&&hands[p]?'<span class="mc" aria-label="'+cards(p)+' cards">'+cards(p)+'</span>':'')+st+'</span>'
    +(phase==='over'?'':'<span class="inc">'+(act===p?'<em>To move</em>':'')+'<span>'+(drafting||!c[0]||(RP&&D.ph==='over')?'&nbsp;':'<b>+'+nextInc(p)+'</b> next turn')+'</span></span>')+'</div>';};$('score').innerHTML=blk(first,0)+blk(1-first,1);}else $('score').innerHTML='';
  {const E=$('evalBox');const ev=!ctx||phase==='setup'?null:phase==='replay'?(D&&D.ev!=null?D.ev:null):(phase==='over'||!EVAL?null:EVAL.s);
   if(ev==null){E.hidden=true;}else{const sh=p=>p===SEER?ev:1-ev,L=Math.round(100*sh(first)),c=p=>p===HUMAN?'b':'r';E.hidden=false;
@@ -433,9 +429,7 @@ function nnKeys(){return NN_ORDER.filter(k=>NN_MODELS[k]).concat(Object.keys(NN_
 const mapHeuristics=m=>!MAP_META[m]||MAP_META[m].heuristics!==false;
 // the game mode a bot is made for; the setup keeps the two together: pick a bot and the mode follows, pick a mode and a bot for it is chosen
 const botMode=k=>k==='seerc1'||(NN_MODELS[k]&&NN_MODELS[k].c1)?'caps':'dom';
-const RULE_DESC={seer:'Hand-written rules and look-ahead, no training. Plays every map except Mini-Risk. Was Seer 6 Lite.',seerc1:'World Dom Untrained with extra rules for capitals, no training. Plays every map except Mini-Risk. Was Seer C1.'};
-function showBotDesc(){const d=$('botDesc'),k=$('optBot').value;if(d)d.textContent=NN_MODELS[k]?(NN_MODELS[k].desc||NN_MODELS[k].ver||''):(RULE_DESC[k]||'');}
-function modeFollowsBot(){const M=$('optMode'),opts=[...$('optBot').options];M.value=botMode($('optBot').value);for(const o of M.options)o.disabled=!opts.some(x=>botMode(x.value)===o.value);showBotDesc();}
+function modeFollowsBot(){const M=$('optMode'),opts=[...$('optBot').options];M.value=botMode($('optBot').value);for(const o of M.options)o.disabled=!opts.some(x=>botMode(x.value)===o.value);}
 function botFollowsMode(){const md=$('optMode').value,B=$('optBot');if(botMode(B.value)!==md){const o=[...B.options].find(x=>botMode(x.value)===md);if(o)B.value=o.value;}modeFollowsBot();}
 // settings remembered in this browser: the whole setup, names, bonuses and theme
 const PREF_KEY='sandboxPrefs1',PREF_SEL=['Blue','Bot','Map','Mode','First','Deal','Blizz','Timer'];let theme='auto';
@@ -445,14 +439,14 @@ function pickOpt(id,v){const e=$(id);if(e&&v!=null&&[...e.options].some(o=>o.val
 function setTheme(t){theme=t==='dark'||t==='light'?t:'auto';if(theme==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',theme);const T=$('tTheme');if(T)T.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===theme));}
 function fillBots(){fillBlue();const sel=$('optBot'),m=$('optMap').value,cur=sel.value;sel.innerHTML='';
  for(const k of nnKeys())if((NN_MODELS[k].map||'sw')===m){const o=document.createElement('option');o.value=k;o.textContent=NN_MODELS[k].name;sel.appendChild(o);}
- if(mapHeuristics(m)){const o=document.createElement('option');o.value='seerc1';o.textContent=RULE_BOTS.seerc1;const nn=[...sel.options].findIndex(x=>NN_MODELS[x.value]);sel.insertBefore(o,nn>=0?sel.options[nn+1]||null:null);}
- if(mapHeuristics(m)){const o=document.createElement('option');o.value='seer';o.textContent=RULE_BOTS.seer;sel.appendChild(o);}
+ if(mapHeuristics(m)){const o=document.createElement('option');o.value='seerc1';o.textContent='Seer C1';const nn=[...sel.options].findIndex(x=>NN_MODELS[x.value]);sel.insertBefore(o,nn>=0?sel.options[nn+1]||null:null);}
+ if(mapHeuristics(m)){const o=document.createElement('option');o.value='seer';o.textContent='Seer 6 Lite';sel.appendChild(o);}
  const md=$('optMode')?$('optMode').value:'dom',opts=[...sel.options],same=opts.find(o=>NN_MODELS[o.value]&&botMode(o.value)===md);
  sel.value=opts.some(o=>o.value===cur)?cur:(same||opts[0]||{}).value;}
 function fillBlue(){const sel=$('optBlue');if(!sel)return;const m=$('optMap').value,cur=sel.value;sel.innerHTML='<option value="you">You</option>';
  for(const k of nnKeys())if((NN_MODELS[k].map||'sw')===m){const o=document.createElement('option');o.value=k;o.textContent=NN_MODELS[k].name;sel.appendChild(o);}
- if(mapHeuristics(m)){const o=document.createElement('option');o.value='seerc1';o.textContent=RULE_BOTS.seerc1;const nn=[...sel.options].findIndex(x=>NN_MODELS[x.value]);sel.insertBefore(o,nn>=0?sel.options[nn+1]||null:null);}
- if(mapHeuristics(m)){const o=document.createElement('option');o.value='seer';o.textContent=RULE_BOTS.seer;sel.appendChild(o);}
+ if(mapHeuristics(m)){const o=document.createElement('option');o.value='seerc1';o.textContent='Seer C1';const nn=[...sel.options].findIndex(x=>NN_MODELS[x.value]);sel.insertBefore(o,nn>=0?sel.options[nn+1]||null:null);}
+ if(mapHeuristics(m)){const o=document.createElement('option');o.value='seer';o.textContent='Seer 6 Lite';sel.appendChild(o);}
  sel.value=[...sel.options].some(o=>o.value===cur)?cur:'you';}
 $('optMap').onchange=async()=>{const m=$('optMap').value;fillBots();modeFollowsBot();savePrefs();if(phase==='setup'){try{await ensureMap(m);if($('optMap').value===m){setMap(m);render();}}catch(e){console.error(e);}}};
 $('optBot').onchange=()=>{modeFollowsBot();savePrefs();};$('optMode').onchange=()=>{botFollowsMode();savePrefs();};
@@ -514,7 +508,7 @@ function markSynced(id,upd){const all=lsAll();if(all[id]&&all[id].updated===upd)
 function saveGame(){if(!GAME||blueBot())return;GAME.updated=new Date().toISOString();GAME.turns=turnNo+1;let L=logText();if(L.length>200000)L=L.slice(0,200000)+'\n[log cut at 200,000 characters]';const g=JSON.parse(JSON.stringify(GAME));let stored=L;if(typeof RCL!=='undefined'){try{stored=JSON.stringify(RCL.encode(g,L,mapNamesFor(g.map),TURN_EVALS));}catch(e){stored=L;}}lsPut(g,stored);if(DB){dbQ.set(g.id,{g,log:stored});dbFlush();}}
 function startDiary(pair){TURN_EVALS={};TURN_TELEM={};noCardStreak=[0,0];if(blueBot()){GAME=null;return;}const o=$('optFirst').value;GAME={id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8),started:new Date().toISOString(),updated:'',map:MAP,mapName:MAP_NAMES[MAP],mode:CAPS?'capitals':'domination',
  settings:{firstChoice:o,selection:$('optDeal').value,blizzards:$('optBlizz').value!=='0',timer:turnMs?turnMs/1000+'s':'off'},blizzardTerritories:pair.map(k=>NAME(KEYS.indexOf(k))),
- bot:NN_MODELS[BOT]?{name:NN_MODELS[BOT].name,version:NN_MODELS[BOT].ver,switches:{}}:BOT==='seerc1'?{name:RULE_BOTS.seerc1,version:'Seer C1 (Seer 6 Lite plus capital rules)',switches:Object.assign({},CF)}:{name:RULE_BOTS.seer,version:BOT_VERSION,switches:SWITCHES()},firstMover:first===HUMAN?'you':'seer',result:'na',endedBy:null,turns:0,score:null,flags:[]};saveGame();}
+ bot:NN_MODELS[BOT]?{name:NN_MODELS[BOT].name,version:NN_MODELS[BOT].ver,switches:{}}:BOT==='seerc1'?{name:'Seer C1',version:'Seer C1 (Seer 6 Lite plus capital rules)',switches:Object.assign({},CF)}:{version:BOT_VERSION,switches:SWITCHES()},firstMover:first===HUMAN?'you':'seer',result:'na',endedBy:null,turns:0,score:null,flags:[]};saveGame();}
 function endDiary(win,how){if(!GAME||GAME.result!=='na')return;GAME.result=win?'win':'loss';GAME.endedBy=how;const a=count(HUMAN),b=count(SEER);GAME.score={you:{troops:a[1],territories:a[0]},seer:{troops:b[1],territories:b[0]}};saveGame();}
 (async()=>{try{if(typeof claude==='undefined'||!claude.use){dbState='local';return;}const db=await claude.use('db');if(!db){dbState='off';return;}DB=db;dbState='on';
  // games saved only in this browser (before the database answered, or after an error) go up now
@@ -548,11 +542,10 @@ const resLabel=g=>g.result==='na'?'N/A':g.result==='win'?(g.endedBy==='claimed'?
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let diaryGames=[],diaryVer='all';
 // a bot's short name for the diary: the saved name, or the version text up to its first bracket, without 'Neural'
-const BOT_ALIAS={'Alpha 4':'Alpha SW4','Alpha 5':'Alpha SW5','Alpha B C1':'Kappa SW1','Zero SM1 r54':'Zero SM1','Zero SM1 r162':'Zero SM2','Gem MR1':'Zero MR1','Seer 6 Lite':RULE_BOTS.seer,'Seer Bot':RULE_BOTS.seer,'Seer C1':RULE_BOTS.seerc1};
-// 24 Dec: bots are named after the mode and map they play. Games saved under the old names (Alpha SM8, Kappa SW11g...) are listed under the new ones; the saved games themselves are not changed.
-const NEW_NAMES=[[/^Alpha SM ?(\w+)$/,'World Dom Supermax '],[/^Alpha SW ?(\w+)$/,'World Dom Simple World '],[/^Alpha JV ?(\w+)$/,'World Dom Jules Verne '],[/^Kappa SW ?(\w+)$/,'Caps Simple World '],[/^Kappa B ?(\d\w*)$/,'Caps Brazil '],[/^Kappa CA ?(\w+)$/,'Caps Castle '],[/^Kappa FR ?(\w+)$/,'Caps France '],[/^Zero MR ?(\w+)$/,'World Dom Mini-Risk ']];
-function newName(n){n=BOT_ALIAS[n]||n;for(const[re,to]of NEW_NAMES){const m=re.exec(n);if(m)return to+m[1];}return n;}
-function botName(g){return newName(botName0(g));}
+const BOT_ALIAS={'Alpha 4':'Alpha SW4','Alpha 5':'Alpha SW5','Alpha SM 3':'Alpha SM3','Alpha SM 4':'Alpha SM4','Alpha SM 4b':'Alpha SM4b','Alpha SM 5':'Alpha SM5','Alpha SM 6':'Alpha SM6','Alpha SM 7':'Alpha SM7','Alpha SM 8':'Alpha SM8','Alpha SM 9':'Alpha SM9','Alpha B C1':'Kappa SW1','Zero SM1 r54':'Zero SM1','Zero SM1 r162':'Zero SM2','Gem MR1':'Zero MR1',
+ // names used for a few hours on the night of 24 Dec 2026
+ 'World Dom Untrained':'Seer 6 Lite','Caps Untrained':'Seer C1','Caps Simple World 11g':'Kappa SW11g','Caps Brazil 3':'Kappa B3','Caps Castle 2':'Kappa CA2','Caps France 2':'Kappa FR2','World Dom Jules Verne 2':'Alpha JV2','World Dom Jules Verne 1':'Alpha JV1','World Dom Supermax 8':'Alpha SM8','World Dom Simple World 5':'Alpha SW5','World Dom Mini-Risk 1':'Zero MR1'};
+function botName(g){const n=botName0(g);return BOT_ALIAS[n]||n;}
 function botName0(g){if(g&&g.bot&&!g.bot.name&&g.bot.version){for(const k in NN_MODELS)if(NN_MODELS[k].ver===g.bot.version)return NN_MODELS[k].name;}const v=g&&g.bot&&(g.bot.name||g.bot.version)||'?';return String(v).split(' (')[0].replace(/^Neural /,'').trim();}
 async function loadDiary(){const byId=new Map();for(const g of Object.values(lsAll()))byId.set(g.id,g);
  if(DB){try{const q=await DB.collection('games').limit(1000).get();for(const d of q.docs){const g=d.data();const l=byId.get(g.id);if(!l||(g.updated||'')>=(l.updated||''))byId.set(g.id,Object.assign({},g,{log:l&&l.log}));}}catch(e){}}

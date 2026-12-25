@@ -7,7 +7,7 @@
 <title>Risk AI Sandbox</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500&family=Barlow+Condensed:wght@500;600;700&display=swap">
 <script>/* the saved theme, before anything is drawn */try{var t=(JSON.parse(localStorage.getItem("sandboxPrefs1"))||{}).theme;if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=1224a">
+<link rel="stylesheet" href="styles.css?v=1225a">
 <div class="app">
 <div class="stage">
 <svg id="map" viewBox="0 0 380 288" role="img" aria-label="Game map"></svg>
@@ -22,8 +22,7 @@
 <button class="btn" id="diaryBtn">Battle diary</button>
 </div>
 <section id="setup" class="setup"><h2>New game</h2><div class="setgrid">
-<label for="optBlue" class="wide">Blue player<select id="optBlue"><option value="you" selected>You</option></select></label><label for="optBot" class="wide">Red player (opponent)<select id="optBot"><option value="seer" selected>World Dom Untrained</option></select></label>
-<p class="botdesc" id="botDesc" aria-live="polite"></p>
+<label for="optBlue">Blue player<select id="optBlue"><option value="you" selected>You</option></select></label><label for="optBot">Red player (opponent)<select id="optBot"><option value="seer" selected>Seer 6 Lite</option></select></label>
 <label for="optMap">Map<select id="optMap"><option value="sw">Simple World</option><option value="mi">Jules Verne</option><option value="sm" selected>Supermax Prison</option><option value="br">Brazil</option><option value="ca">Castle</option><option value="fr">France</option><option value="mr">Mini-Risk</option></select></label>
 <label for="optMode">Game mode<select id="optMode"><option value="dom" selected>World Domination</option><option value="caps">Capital Conquest</option></select></label>
 <label for="optFirst">Who moves first<select id="optFirst"><option value="random">Random</option><option value="you">You</option><option value="seer">Opponent</option><option value="alt" selected>Alternating</option></select></label>
@@ -45,8 +44,8 @@
 <div class="rpbtns" id="rpBtns"><button class="btn" id="rpPrevT" aria-label="Previous turn">« Turn</button><button class="btn" id="rpPrev" aria-label="Back one move">‹</button><button class="btn primary" id="rpPlay">Play</button><button class="btn" id="rpNext" aria-label="Forward one move">›</button><button class="btn" id="rpNextT" aria-label="Next turn">Turn »</button></div>
 </div><div class="bar" id="bar"></div></div>
 </div>
-<script src="js/claude-shim.js?v=1224a"></script>
-<script src="js/engine.js?v=1224a"></script>
-<script src="js/nn.js?v=1224a"></script>
-<script src="js/rcl.js?v=1224a"></script>
-<script src="js/ui.js?v=1224a"></script>
+<script src="js/claude-shim.js?v=1225a"></script>
+<script src="js/engine.js?v=1225a"></script>
+<script src="js/nn.js?v=1225a"></script>
+<script src="js/rcl.js?v=1225a"></script>
+<script src="js/ui.js?v=1225a"></script>

@@ -157,20 +157,13 @@ ol.log li.flag{color:var(--gold);font-weight:500}
 .evb .evn{min-width:2ch;text-align:center}.evb .evn.b{color:var(--blue)}.evb .evn.r{color:var(--red)}
 .lossline{margin:0 0 10px;padding:8px 10px;border:1px solid var(--rule);border-radius:8px;font-weight:600;font-variant-numeric:tabular-nums}
 
-/* 24 Dec: the longer bot names. Setup: the two player boxes get a wider row. Player boxes: names wrap instead of growing over the evaluation box. Banner: long names wrap. */
-.setgrid{grid-template-columns:repeat(6,minmax(0,1fr))}
-.setgrid label{grid-column:span 2;min-width:0}.setgrid label.wide{grid-column:span 3}
-.setgrid select{width:100%;min-width:0;text-overflow:ellipsis}
-@media (max-width:520px){.setgrid label{grid-column:span 3}.setgrid label.wide{grid-column:1/-1}.setgrid select{padding:10px 2px 10px 6px;letter-spacing:-.01em}.setup{top:calc(50% + 28px);max-height:calc(100% - 72px)}}
+/* player boxes keep one width, so they never reach the evaluation box; a long name wraps, there and in the end banner */
 .players .pl{max-width:164px}.players .pl .who{overflow-wrap:break-word}
 .banner{white-space:normal;width:max-content;max-width:calc(100% - 24px);text-wrap:balance}
 .banner.long{font-size:clamp(30px,6vw,64px)}
-/* theme choice, bot description */
+/* theme choice */
 :root[data-theme="light"]{color-scheme:light}
 .themerow{align-items:center}.themerow .seg{margin-left:auto}.themerow .seg button{min-height:38px;padding:6px 12px;font-size:14px}
-.botdesc{grid-column:1/-1;margin:-4px 0 0;max-width:none;font-size:14px;line-height:1.35;min-height:2.7em;color:var(--muted)}
-@media (max-width:520px){.botdesc{min-height:4.05em}}
-@media (max-height:460px){.setup{padding:10px 14px}.setgrid{gap:6px 10px;margin-top:4px}.setgrid label{gap:2px}.setgrid select{min-height:38px;padding:6px 10px}.botdesc{margin-top:-2px;font-size:13px}}
 /* player boxes: last line = 'to move' at the left, next turn's troops at the right */
 .players .pl.active .who::after{content:none}
 .players .pl .inc{display:flex;justify-content:flex-end;align-items:baseline;gap:10px;align-self:stretch;font-size:13px;line-height:1.35;color:var(--muted)}
