@@ -202,3 +202,16 @@ ol.log li.flag{color:var(--gold);font-weight:500}
 @media (max-width:380px){.captag{padding:0 7px;gap:4px;font-size:13px}}
 /* quick repeated taps on the buttons don't zoom the page */
 .dock button,.iconbtn,.chip,.cardbtn{touch-action:manipulation}
+/* online 1v1: the screens before a game look like the New game panel */
+.netname{font-size:14px;color:var(--muted);display:flex;flex-direction:column;gap:4px;margin-top:8px}
+.netname input{font:500 16px var(--body);width:100%;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);min-height:44px}
+.netname input.ask{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.netlist{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.netgame{display:flex;align-items:center;gap:12px;width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:500 16px/1.3 var(--body);text-align:left;cursor:pointer;touch-action:manipulation}
+.netgame>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}.netgame b{font:600 19px/1.15 var(--display)}
+.netgame small,.netset small{font-size:13px;color:var(--muted)}
+.netgame i{flex:none;font-style:normal;padding:9px 16px;border-radius:8px;background:var(--ink);color:var(--bg)}
+.netgame:disabled{cursor:default;opacity:.55}.netgame:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.netset{display:flex;flex-direction:column;gap:2px;margin:10px 0}.netset b{font-weight:600}.netsmall{font-size:13px}
+.netchip{border-color:var(--gold);font-size:14px;line-height:1.15;height:auto;min-height:38px;max-width:calc(100vw - 192px)}
+.dock.net .bar{min-height:40px}/* the bar is empty while the other player moves; the map keeps its size */
