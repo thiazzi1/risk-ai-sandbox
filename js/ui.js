@@ -274,11 +274,14 @@ document.addEventListener('keydown',e=>{if(phase!=='replay'||/^(INPUT|SELECT|TEX
 function showOdds(){const O=$('odds'),ok=tgtOK();O.hidden=!ok&&!showBonus;O.classList.toggle('ghost',!ok);if(!ok){O.innerHTML='';O.removeAttribute('aria-label');return;}
  const q=odds();O.innerHTML='<b>'+esc(pct(q.p))+'</b><span class="osub">'+(q.left?'<span>~'+q.left+' left</span>':'')+(q.dice===null?'':'<span>true '+esc(pct(q.dice))+'</span>')+'</span>';
  O.setAttribute('aria-label','Blitz '+q.a+' against '+q.d+': '+pct(q.p)+' to win'+(q.left?', about '+q.left+' left if it wins':'')+(q.def?'; if it fails, about '+q.def+' defend':'')+(q.dice===null?'':'. Rolling true dice to the end: '+pct(q.dice)+' to win')+'.');}
-function render(){if(NET&&NET.quiet)return;kappaDraftEval();if(tgt>=0&&!tgtOK())tgt=-1;const D=frames&&fi>=0&&fi<frames.length?frames[fi]:S;const RP=phase==='replay',tnow=RP?D.tn:turnNo,drafting=phase==='draft'||(RP&&D.ph==='draft');const showHl=frames&&fi>=0&&fi<frames.length?frames[fi].hl:hl;
+// as in the real game: until the opening placements are revealed, the opponent's territories are grey with a question mark (not when two bots play)
+const fogged=()=>(phase==='draft'||phase==='place')&&!blueBot();
+function render(){if(NET&&NET.quiet)return;const fog=fogged();kappaDraftEval();if(tgt>=0&&!tgtOK())tgt=-1;const D=frames&&fi>=0&&fi<frames.length?frames[fi]:S;const RP=phase==='replay',tnow=RP?D.tn:turnNo,drafting=phase==='draft'||(RP&&D.ph==='draft');const showHl=frames&&fi>=0&&fi<frames.length?frames[fi].hl:hl;
  KEYS.forEach((k,i)=>{const g=shapes[i],c=circ[i],t=ctext[i];const live=ctx?liveSet.has(i):true;if(capMk[i])capMk[i].style.display='none';if(capPoly[i])capPoly[i].style.display='none';labels[i].style.opacity=live?1:0.45;labels[i].style.display=showNames?'':'none';if(flakes[i])flakes[i].style.display=live?'none':'';const sc=showBonus?colOf(contOf(i)):(MAP==='sw'?'var(--line)':'var(--ink)');g.style.stroke=sc;g.setAttribute('stroke-width',MAP==='sw'?(showBonus?1.8:0.6):(showBonus?6:2.5));
   if(!live){g.style.fill='var(--blizz)';g.style.fillOpacity=1;g.setAttribute('stroke-dasharray','2 2');c.setAttribute('r',0);t.textContent='';return;}
   g.removeAttribute('stroke-dasharray');const o=ctx?D.o[i]:-1;
   if(o<0){g.style.fill='var(--land)';g.style.fillOpacity=1;c.setAttribute('r',0);t.textContent='';return;}
+  if(fog&&o===SEER){g.style.fill='var(--fog)';g.style.fillOpacity=1;c.setAttribute('r',0);t.style.fill='#fff';t.textContent='?';return;}
   const col=o===HUMAN?'var(--cblue)':'var(--cred)';g.style.fill=o===HUMAN?'var(--tblue)':'var(--tred)';g.style.fillOpacity=0.8;
   if(drafting){c.setAttribute('r',5*(MAP==='sw'?1:2));c.style.fill=col;c.style.stroke='var(--surface)';c.setAttribute('stroke-width',1.5);t.textContent='';return;}
   const n=D.t[i];c.setAttribute('r',(n>=100?17:n>=10?14.5:12)*(MAP==='sw'?1:2.6));c.style.fill=col;t.style.fill='#fff';t.textContent=n;
@@ -321,9 +324,9 @@ function render(){if(NET&&NET.quiet)return;kappaDraftEval();if(tgt>=0&&!tgtOK())
  if(ctx&&phase!=='setup'){const act=phase==='draft'?picker:online()&&NET.locked()?SEER:(['place','deploy','attack','fortify'].includes(phase)?HUMAN:phase==='seer'?FRAME_P:RP&&tnow>=0&&fi<REPLAY.length-1?(tnow%2===0?first:1-first):-1);
   // next turn's troops if the board stays as it is: territories, bonuses and capitals, plus the second mover's 3 extra before its first turn (cards not counted)
   const nextInc=p=>income(D,p,ctx)+((RP?tnow<=0:turnNo===0)&&p!==first?3:0);const cards=p=>RP?D.h[p]:hands[p].length;
-  const blk=(p,side)=>{const c=count(p,D);const st=drafting?c[0]+' territories':c[1]+' troops, '+c[0]+(c[1]>=100?' terr.':' territories');
+  const blk=(p,side)=>{const c=count(p,D),hid=fog&&p===SEER;const st=hid?'???':drafting?c[0]+' territories':c[1]+' troops, '+c[0]+(c[1]>=100?' terr.':' territories');
    return'<div class="pl '+(p===HUMAN?'b':'r')+(side?' right':'')+(act===p?' active':'')+'"><span class="who">'+(side?'2nd: ':'1st: ')+(p===HUMAN?(blueBot()?BNAME():'You'):OPP())+'</span><span class="stat">'+(!drafting&&hands&&hands[p]?'<span class="mc" aria-label="'+cards(p)+' cards">'+cards(p)+'</span>':'')+st+'</span>'
-   +(phase==='over'?'':'<span class="inc">'+(act===p?'<em>To move</em>':'')+'<span>'+(drafting||!c[0]||(RP&&D.ph==='over')?'&nbsp;':'<b>+'+nextInc(p)+'</b> next turn')+'</span></span>')+'</div>';};$('score').innerHTML=blk(first,0)+blk(1-first,1);}else $('score').innerHTML='';
+   +(phase==='over'?'':'<span class="inc">'+(act===p?'<em>To move</em>':'')+'<span>'+(drafting||hid||!c[0]||(RP&&D.ph==='over')?'&nbsp;':'<b>+'+nextInc(p)+'</b> next turn')+'</span></span>')+'</div>';};$('score').innerHTML=blk(first,0)+blk(1-first,1);}else $('score').innerHTML='';
  {const E=$('evalBox');const ev=!ctx||phase==='setup'?null:phase==='replay'?(D&&D.ev!=null?D.ev:null):(phase==='over'||!EVAL?null:EVAL.s);
   if(ev==null){E.hidden=true;}else{const sh=p=>p===SEER?ev:1-ev,L=Math.round(100*sh(first)),c=p=>p===HUMAN?'b':'r';E.hidden=false;
    E.setAttribute('aria-label',((NN_MODELS[BOT]&&NN_MODELS[BOT].name)||'The bot')+' rates the game '+L+' to '+(100-L));
