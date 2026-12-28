@@ -6,6 +6,7 @@ const nnCards=p=>{const h=hands[p];return{c:[hands[0].length,hands[1].length],tv
 // Online 1v1 is in js/online.js, loaded the first time somebody taps Online. online() = an online game is on the board
 let NET=null,NET_P=null;const online=()=>!!NET&&NET.on;const PAGE_V=(document.currentScript&&/\?v=\w+/.exec(document.currentScript.src)||[''])[0];
 function loadNet(){return NET?Promise.resolve():NET_P||(NET_P=new Promise((ok,no)=>{const s=document.createElement('script'),bad=()=>{NET_P=null;no(new Error('online.js did not load'));};s.src='js/online.js'+PAGE_V;s.onload=()=>NET?ok():bad();s.onerror=bad;document.head.appendChild(s);}));}
+const SHOW_ONLINE=false;// online 1v1 is finished but its button is hidden for now: set to true to bring it back
 function goOnline(){loadNet().then(()=>NET.open()).catch(e=>{console.error(e);const m=$('msg');m.textContent='Online play could not be loaded. Check your connection and try again.';m.hidden=false;});}
 const OPP=()=>online()?NET.opp:NN_MODELS[BOT]?NN_MODELS[BOT].name:(REDK==='seerc1'?'Seer C1':'Seer Bot');let NAME=i=>MAP==='sw'?E.TERR[KEYS[i]][0]:BIG[MAP].name[KEYS[i]];
 const $=id=>document.getElementById(id),svg=$('map'),NS='http://www.w3.org/2000/svg';
@@ -288,7 +289,7 @@ function render(){if(NET&&NET.quiet)return;kappaDraftEval();if(tgt>=0&&!tgtOK())
  drawHl(showHl,D);
  // text
  let ph='',m='';const bar=document.createElement('div');$('setup').hidden=phase!=='setup';
- if(phase==='setup'){ph='New game';m='Choose the setup, then start. You play blue.';bar.appendChild(btn('Battle diary',openDiary));bar.appendChild(btn('Online',goOnline));bar.appendChild(btn('Start game',newGame,'primary'));}
+ if(phase==='setup'){ph='New game';m='Choose the setup, then start. You play blue.';bar.appendChild(btn('Battle diary',openDiary));if(SHOW_ONLINE)bar.appendChild(btn('Online',goOnline));bar.appendChild(btn('Start game',newGame,'primary'));}
  else if(phase==='net')[ph,m]=NET.draw(bar);
  else if(phase==='draft'){if(blueBot()){ph='Territory draft';m=(picker===HUMAN?BNAME():OPP())+' is picking. '+free.size+' left.';}else{ph='Pick territories';m='Pick a territory. '+free.size+' left.';}}
  else if(phase==='place'){ph='Place your troops';m=pool>0?pool+' to place.':'';bar.appendChild(btn('Reset',resetPool));bar.appendChild(btn('Confirm placement',()=>{sel=-1;adjust=null;stopTurnTimer();$('msg').textContent=OPP()+' is placing its troops…';$('msg').hidden=false;$('bar').querySelectorAll('button').forEach(b=>b.disabled=true);setTimeout(confirmPlace,30);},'primary',pool>0));}
@@ -435,30 +436,28 @@ function c1Turn(S,p,ctx_,rng,extra,oppX,rec){const sd=SMART_DICE;if(CF.SLOW)SMAR
 function seerTurnX(S,p,ctx_,rng,extra,oppX,rec){if(c1On(p))return c1Turn(S,p,ctx_,rng,extra,oppX,rec);return seer5Turn(S,p,ctx_,rng,extra,oppX,rec);}
 function nnKeys(){return NN_ORDER.filter(k=>NN_MODELS[k]).concat(Object.keys(NN_MODELS).filter(k=>!NN_ORDER.includes(k)));}
 const mapHeuristics=m=>!MAP_META[m]||MAP_META[m].heuristics!==false;
-// the game mode a bot is made for; the setup keeps the two together: pick a bot and the mode follows, pick a mode and a bot for it is chosen
+// the game mode a bot is made for: the menus only offer the bots for the chosen mode (Seer C1 for Capital Conquest, Seer 6 Lite for World Domination)
 const botMode=k=>k==='seerc1'||(NN_MODELS[k]&&NN_MODELS[k].c1)?'caps':'dom';
-function modeFollowsBot(){const M=$('optMode'),opts=[...$('optBot').options];M.value=botMode($('optBot').value);for(const o of M.options)o.disabled=!opts.some(x=>botMode(x.value)===o.value);}
-function botFollowsMode(){const md=$('optMode').value,B=$('optBot');if(botMode(B.value)!==md){const o=[...B.options].find(x=>botMode(x.value)===md);if(o)B.value=o.value;}modeFollowsBot();}
+const trainedFor=(m,md)=>nnKeys().filter(k=>(NN_MODELS[k].map||'sw')===m&&botMode(k)===md);
+const botsFor=(m,md)=>trainedFor(m,md).concat(mapHeuristics(m)?[md==='caps'?'seerc1':'seer']:[]);
 // settings remembered in this browser: the whole setup, names, bonuses and theme
 const PREF_KEY='sandboxPrefs1',PREF_SEL=['Blue','Bot','Map','Mode','First','Deal','Blizz','Timer'];let theme='auto';
 function loadPrefs(){try{const p=JSON.parse(localStorage.getItem(PREF_KEY)||'{}');return p&&typeof p==='object'?p:{};}catch(e){return{};}}
 function savePrefs(){try{const p={names:showNames,bonuses:showBonus,theme,speed:botSpeed};for(const k of PREF_SEL)p[k]=$('opt'+k).value;localStorage.setItem(PREF_KEY,JSON.stringify(p));}catch(e){}}
 function pickOpt(id,v){const e=$(id);if(e&&v!=null&&[...e.options].some(o=>o.value===v&&!o.disabled)){e.value=v;return true;}return false;}
 function setTheme(t){theme=t==='dark'||t==='light'?t:'auto';if(theme==='auto')document.documentElement.removeAttribute('data-theme');else document.documentElement.setAttribute('data-theme',theme);const T=$('tTheme');if(T)T.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===theme));}
-function fillBots(){fillBlue();const sel=$('optBot'),m=$('optMap').value,cur=sel.value;sel.innerHTML='';
- for(const k of nnKeys())if((NN_MODELS[k].map||'sw')===m){const o=document.createElement('option');o.value=k;o.textContent=NN_MODELS[k].name;sel.appendChild(o);}
- if(mapHeuristics(m)){const o=document.createElement('option');o.value='seerc1';o.textContent='Seer C1';const nn=[...sel.options].findIndex(x=>NN_MODELS[x.value]);sel.insertBefore(o,nn>=0?sel.options[nn+1]||null:null);}
- if(mapHeuristics(m)){const o=document.createElement('option');o.value='seer';o.textContent='Seer 6 Lite';sel.appendChild(o);}
- const md=$('optMode')?$('optMode').value:'dom',opts=[...sel.options],same=opts.find(o=>NN_MODELS[o.value]&&botMode(o.value)===md);
- sel.value=opts.some(o=>o.value===cur)?cur:(same||opts[0]||{}).value;}
-function fillBlue(){const sel=$('optBlue');if(!sel)return;const m=$('optMap').value,cur=sel.value;sel.innerHTML='<option value="you">You</option>';
- for(const k of nnKeys())if((NN_MODELS[k].map||'sw')===m){const o=document.createElement('option');o.value=k;o.textContent=NN_MODELS[k].name;sel.appendChild(o);}
- if(mapHeuristics(m)){const o=document.createElement('option');o.value='seerc1';o.textContent='Seer C1';const nn=[...sel.options].findIndex(x=>NN_MODELS[x.value]);sel.insertBefore(o,nn>=0?sel.options[nn+1]||null:null);}
- if(mapHeuristics(m)){const o=document.createElement('option');o.value='seer';o.textContent='Seer 6 Lite';sel.appendChild(o);}
- sel.value=[...sel.options].some(o=>o.value===cur)?cur:'you';}
-$('optMap').onchange=async()=>{const m=$('optMap').value;fillBots();modeFollowsBot();savePrefs();if(phase==='setup'){try{await ensureMap(m);if($('optMap').value===m){setMap(m);render();}}catch(e){console.error(e);}}};
-$('optBot').onchange=()=>{modeFollowsBot();savePrefs();};$('optMode').onchange=()=>{botFollowsMode();savePrefs();};
-for(const k of ['Blue','First','Deal','Blizz','Timer'])$('opt'+k).onchange=savePrefs;
+function fillSel(sel,keys,you){const cur=sel.value;sel.innerHTML=you?'<option value="you">You</option>':'';
+ for(const k of keys){const o=document.createElement('option');o.value=k;o.textContent=NN_MODELS[k]?NN_MODELS[k].name:k==='seerc1'?'Seer C1':'Seer 6 Lite';sel.appendChild(o);}
+ if([...sel.options].some(o=>o.value===cur))sel.value=cur;else if(!you||cur!=='you')sel.value=keys[0]||'you';}
+function fillBots(){const m=$('optMap').value,M=$('optMode');for(const o of M.options)o.disabled=!botsFor(m,o.value).length;
+ if(M.selectedOptions[0].disabled)M.value=[...M.options].find(o=>!o.disabled).value;
+ const keys=botsFor(m,M.value);fillSel($('optBlue'),keys,true);fillSel($('optBot'),keys,false);}
+// a new map: from a trained bot's mode, go to the mode that has a trained bot there; otherwise the mode stays
+function mapChosen(){const m=$('optMap').value,M=$('optMode'),other=M.value==='caps'?'dom':'caps';
+ if(NN_MODELS[$('optBot').value]&&!trainedFor(m,M.value).length&&trainedFor(m,other).length)M.value=other;fillBots();}
+$('optMap').onchange=async()=>{const m=$('optMap').value;mapChosen();savePrefs();if(phase==='setup'){try{await ensureMap(m);if($('optMap').value===m){setMap(m);render();}}catch(e){console.error(e);}}};
+$('optMode').onchange=()=>{fillBots();savePrefs();};
+for(const k of ['Blue','Bot','First','Deal','Blizz','Timer'])$('opt'+k).onchange=savePrefs;
 if($('tTheme'))$('tTheme').onclick=e=>{const b=e.target.closest('button');if(b){setTheme(b.dataset.t);savePrefs();}};
 $('tNames').onclick=()=>{showNames=!showNames;$('tNames').setAttribute('aria-pressed',showNames);savePrefs();render();};
 $('tBonus').onclick=()=>{showBonus=!showBonus;$('tBonus').setAttribute('aria-pressed',showBonus);savePrefs();render();};
@@ -624,9 +623,9 @@ async function init(){
  const P=loadPrefs();setTheme(P.theme);if(SPEEDS.some(x=>x[0]===P.speed))botSpeed=P.speed;showNames=!!P.names;showBonus=!!P.bonuses;$('tNames').setAttribute('aria-pressed',showNames);$('tBonus').setAttribute('aria-pressed',showBonus);
  const map0=(MAP_LIST[0]&&MAP_LIST[0].id)||'sw';let m=MAP_META[P.Map]?P.Map:MAP_META[BOOT_DEF.map]?BOOT_DEF.map:map0;
  try{await ensureMap(m);}catch(e){console.error(e);m=MAP_META[BOOT_DEF.map]&&BOOT_DEF.map!==m?BOOT_DEF.map:map0;await ensureMap(m);}
- msel.value=m;if(BOOT_DEF.mode)$('optMode').value=BOOT_DEF.mode;fillBots();
- if(!(m===P.Map&&pickOpt('optBot',P.Bot))&&!(m===BOOT_DEF.map&&pickOpt('optBot',BOOT_DEF.bot)))$('optBot').selectedIndex=0;
- modeFollowsBot();if(m===P.Map)pickOpt('optBlue',P.Blue);
+ msel.value=m;const mine=m===P.Map&&P.Mode;$('optMode').value=mine&&['dom','caps'].includes(P.Mode)?P.Mode:BOOT_DEF.mode||'dom';fillBots();
+ if(!(mine&&pickOpt('optBot',P.Bot))&&m===BOOT_DEF.map)pickOpt('optBot',BOOT_DEF.bot);
+ if(mine)pickOpt('optBlue',P.Blue);
  for(const k of ['First','Deal','Blizz','Timer'])pickOpt('opt'+k,P[k]);
  setMap(m);render();
  let back=null;try{back=localStorage.getItem('riskOnline:'+sessionStorage.getItem('riskTab'));}catch(e){}if(back)loadNet().then(()=>NET.resume()).catch(console.error);// reloaded during an online game

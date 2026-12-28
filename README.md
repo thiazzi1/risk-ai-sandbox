@@ -5,17 +5,19 @@ A standalone browser Risk sandbox for playing and testing 1v1 Risk AI bots acros
 **Play live:** https://thiazzi1.github.io/risk-ai-sandbox/
 
 ## Included Bots & Maps
-- **Simple World (`sw`):** `Kappa SW11g` (Capital Conquest), `Alpha SW5` (World Domination), `Seer C1`, `Seer 6 Lite`
-- **Brazil (`br`):** `Kappa B3` (Capital Conquest), `Seer C1`, `Seer 6 Lite`
-- **Supermax Prison (`sm`):** `Alpha SM8` (World Domination), `Seer C1`, `Seer 6 Lite`
+- **Simple World (`sw`):** `Kappa SW11g` (Capital Conquest), `Alpha SW5` (World Domination), `Seer C1` (Capital Conquest), `Seer 6 Lite` (World Domination)
+- **Brazil (`br`):** `Kappa B3` (Capital Conquest), `Seer C1` (Capital Conquest), `Seer 6 Lite` (World Domination)
+- **Supermax Prison (`sm`):** `Alpha SM8` (World Domination), `Seer C1` (Capital Conquest), `Seer 6 Lite` (World Domination)
 - **Mini-Risk (`mr`):** `Zero MR1` (World Domination)
-- **Jules Verne (`mi`):** `Alpha JV2`, `Alpha JV1` (World Domination), `Seer C1`, `Seer 6 Lite`
-- **Castle (`ca`):** `Kappa CA2` (Capital Conquest), `Seer C1`, `Seer 6 Lite`
-- **France (`fr`):** `Kappa FR2` (Capital Conquest), `Seer C1`, `Seer 6 Lite`
+- **Jules Verne (`mi`):** `Alpha JV2`, `Alpha JV1` (World Domination), `Seer C1` (Capital Conquest), `Seer 6 Lite` (World Domination)
+- **Castle (`ca`):** `Kappa CA2` (Capital Conquest), `Seer C1` (Capital Conquest), `Seer 6 Lite` (World Domination)
+- **France (`fr`):** `Kappa FR2` (Capital Conquest), `Seer C1` (Capital Conquest), `Seer 6 Lite` (World Domination)
 
 All games against bots, replays, and move logs are stored locally in each player's browser (`IndexedDB` + `localStorage`) and can be exported via **Menu → Battle diary → Export logs**.
 
 ## Online 1v1
+Hidden for now: set `SHOW_ONLINE` to `true` in `js/ui.js` to bring the button back.
+
 **Online** on the first screen lists the games that are open now. Join one, or open your own (map, mode, first move, territory selection, blizzards, timer) and wait for somebody to join. It works like the online duels in Make No Treaty: the free public [PeerJS](https://peerjs.com) service introduces the two devices, which then talk to each other directly, so each can see the other's internet address. There is no server of our own.
 - Everybody sees themselves as blue. The player to move plays on their own device; the other one sees each move as it is made. The opening placement is done by both at once and shown when both have confirmed.
 - Undo reaches only what the other player hasn't seen yet. There is no pause.
