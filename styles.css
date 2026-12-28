@@ -133,7 +133,10 @@ body{overflow:hidden}
 .mc{display:inline-flex;align-items:center;justify-content:center;width:17px;height:23px;margin-right:8px;border:1.5px solid currentColor;border-radius:3px;font-size:13px;line-height:1;vertical-align:1px;transform:rotate(8deg)}
 .veil{position:absolute;inset:0;z-index:2;background:color-mix(in srgb,var(--surface) 70%,transparent);display:flex;align-items:center;justify-content:center;font:700 clamp(36px,7vw,72px)/1 var(--display);color:var(--ink);letter-spacing:.04em}
 .menu .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.menu .grid2 .btn{padding:8px 10px;font-size:15px}
+.menu .grid2 .btn,.menu .endgrid .btn{padding:8px 10px;font-size:15px}
+/* ending a game: one row per result, Restart or Quit in the same place on each */
+.menu .endgrid{display:grid;grid-template-columns:auto 1fr 1fr;gap:8px;align-items:center;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);padding:10px 0}.menu .endgrid[hidden]{display:none}
+.menu .endgrid .muted{padding-right:8px}.showrow{align-items:center}.showrow .muted{margin-right:auto}.showrow .chip{min-height:38px;padding:6px 14px;font-size:14px}
 ol.log li.flag{color:var(--gold);font-weight:500}
 /* battle diary drawer */
 #diaryPanel{width:min(560px,96%)}
@@ -198,7 +201,7 @@ ol.log li.flag{color:var(--gold);font-weight:500}
 .dock.rp .phase{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:380px){.rpbtns{gap:4px}.rpbtns .btn{padding:8px 5px;font-size:14px}.dock #rpPlay{min-width:52px}#rpPrev,#rpNext{min-width:30px}.dock .rpbtns .seg.spd button{padding:0 6px;font-size:13px}}
 /* phone on its side: the theme choice shares the menu's first row, so every menu item fits without scrolling */
-@media (max-height:460px){.menu{width:min(400px,calc(100% - 16px));top:56px;max-height:calc(100% - 60px);gap:8px;padding:10px 12px}.menu .row:first-child{min-height:38px;align-items:center}.menu .themerow{position:absolute;right:12px;top:10px}.menu .themerow .muted{display:none}.menu .btn,.menu .grid2 .btn{min-height:38px;padding:6px 10px}}
+@media (max-height:460px){.menu{width:min(400px,calc(100% - 16px));top:56px;max-height:calc(100% - 60px);gap:8px;padding:10px 12px}.menu .row:first-child{min-height:38px;align-items:center}.menu .themerow{position:absolute;right:12px;top:10px}.menu .themerow .muted,.menu .showrow .muted{display:none}.menu .endgrid{padding:8px 0}.menu .btn,.menu .grid2 .btn,.menu .endgrid .btn{min-height:38px;padding:6px 10px}}
 @media (max-width:380px){.captag{padding:0 7px;gap:4px;font-size:13px}}
 /* quick repeated taps on the buttons don't zoom the page */
 .dock button,.iconbtn,.chip,.cardbtn{touch-action:manipulation}

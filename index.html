@@ -7,7 +7,7 @@
 <title>Risk AI Sandbox</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500&family=Barlow+Condensed:wght@500;600;700&display=swap">
 <script>/* the saved theme, before anything is drawn */try{var t=(JSON.parse(localStorage.getItem("sandboxPrefs1"))||{}).theme;if(t==="dark"||t==="light")document.documentElement.setAttribute("data-theme",t);}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=1228a">
+<link rel="stylesheet" href="styles.css?v=1228b">
 <div class="app">
 <div class="stage">
 <svg id="map" viewBox="0 0 380 288" role="img" aria-label="Game map"></svg>
@@ -15,10 +15,10 @@
 <div class="tl"><div class="tlrow"><button class="iconbtn" id="menuBtn" aria-label="Menu" aria-expanded="false"><span class="burger"><i></i><i></i><i></i></span></button><button class="iconbtn" id="pauseBtn" aria-label="Pause" aria-pressed="false" hidden>❚❚</button><div class="evb" id="evalBox" role="img" hidden></div></div><div class="tlrow"><div class="round" id="roundBox" hidden><span>Round</span><b id="roundN">1</b></div><div class="round captag" id="capTag" role="status" hidden></div></div><div class="odds" id="odds" role="status" hidden></div><div class="round capcall" id="capCall" hidden>Choose your capital</div><div class="legend" id="legend" hidden></div></div>
 <div class="players" id="score" aria-live="polite"></div>
 <div class="menu" id="menu" hidden>
-<div class="row"><button class="chip" id="tNames" aria-pressed="false">Names</button><button class="chip" id="tBonus" aria-pressed="false">Bonuses</button></div>
+<div class="row showrow"><span class="muted" id="showLab">Show</span><button class="chip" id="tNames" aria-pressed="false">Names</button><button class="chip" id="tBonus" aria-pressed="false">Bonuses</button></div>
 <div class="row themerow"><span class="muted" id="themeLab">Theme</span><div class="seg" id="tTheme" role="group" aria-labelledby="themeLab"><button data-t="auto" aria-pressed="true">Auto</button><button data-t="light" aria-pressed="false">Light</button><button data-t="dark" aria-pressed="false">Dark</button></div></div>
-<div class="grid2" id="inGame" hidden><button class="btn" id="neutralR" style="grid-column:1/-1">Restart - no result</button><button class="btn" id="claimR">Victory! - restart</button><button class="btn" id="resignR">Resign - restart</button><button class="btn" id="claimQ">Victory! - quit</button><button class="btn" id="resignQ">Resign - quit</button></div>
-<div class="grid2" id="postGame" hidden><button class="btn" id="restartBtn">Restart game</button><button class="btn" id="quitBtn">Quit game</button></div>
+<div class="endgrid" id="inGame" hidden><span class="muted">No result</span><button class="btn" id="neutralR" aria-label="No result: restart">Restart</button><button class="btn" id="neutralQ" aria-label="No result: quit">Quit</button><span class="muted">Victory</span><button class="btn" id="claimR" aria-label="Victory: restart">Restart</button><button class="btn" id="claimQ" aria-label="Victory: quit">Quit</button><span class="muted">Defeat</span><button class="btn" id="resignR" aria-label="Defeat: restart">Restart</button><button class="btn" id="resignQ" aria-label="Defeat: quit">Quit</button></div>
+<div class="grid2" id="postGame" hidden><button class="btn" id="restartBtn">Restart</button><button class="btn" id="quitBtn">Quit</button></div>
 <button class="btn" id="diaryBtn">Battle diary</button>
 </div>
 <section id="setup" class="setup"><h2>New game</h2><div class="setgrid">
@@ -44,8 +44,8 @@
 <div class="rpbtns" id="rpBtns"><button class="btn" id="rpPrevT" aria-label="Previous turn">« Turn</button><button class="btn" id="rpPrev" aria-label="Back one move">‹</button><button class="btn primary" id="rpPlay">Play</button><button class="btn" id="rpNext" aria-label="Forward one move">›</button><button class="btn" id="rpNextT" aria-label="Next turn">Turn »</button></div>
 </div><div class="bar" id="bar"></div></div>
 </div>
-<script src="js/claude-shim.js?v=1228a"></script>
-<script src="js/engine.js?v=1228a"></script>
-<script src="js/nn.js?v=1228a"></script>
-<script src="js/rcl.js?v=1228a"></script>
-<script src="js/ui.js?v=1228a"></script>
+<script src="js/claude-shim.js?v=1228b"></script>
+<script src="js/engine.js?v=1228b"></script>
+<script src="js/nn.js?v=1228b"></script>
+<script src="js/rcl.js?v=1228b"></script>
+<script src="js/ui.js?v=1228b"></script>
