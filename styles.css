@@ -1,8 +1,8 @@
 /* Layout: one column for a phone. Status line, map, action bar, then the battle log. */
-:root{--bg:#E8EEF1;--surface:#F7FAFB;--ink:#13212B;--muted:#52646F;--line:#93A4AE;--rule:#C9D4DA;--land:#C3CED4;--fog:#74838D;--blue:#2563A8;--red:#B8402E;--blizz:#FDFEFE;--tblue:#2F7BEA;--tred:#E23B2C;--cblue:#164A9E;--cred:#9E2418;--on:#FFFFFF;--gold:#B07A00;
+:root{--bg:#E8EEF1;--surface:#F7FAFB;--ink:#13212B;--muted:#52646F;--line:#93A4AE;--rule:#C9D4DA;--land:#C3CED4;--blue:#2563A8;--red:#B8402E;--blizz:#FDFEFE;--tblue:#2F7BEA;--tred:#E23B2C;--cblue:#164A9E;--cred:#9E2418;--on:#FFFFFF;--gold:#B07A00;
 --display:"Barlow Condensed","Arial Narrow",sans-serif;--body:"Barlow",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0D1820;--surface:#15242E;--ink:#E3EBEF;--muted:#94A7B2;--line:#557080;--rule:#2A3D49;--land:#31434E;--fog:#6C7F8B;--blue:#5B9BE0;--red:#E2715E;--blizz:#4A5C67;--tblue:#2C6BD0;--tred:#CC3528;--cblue:#123E86;--cred:#8A1E14;--on:#0D1820;--gold:#F2C46B;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0D1820;--surface:#15242E;--ink:#E3EBEF;--muted:#94A7B2;--line:#557080;--rule:#2A3D49;--land:#31434E;--fog:#6C7F8B;--blue:#5B9BE0;--red:#E2715E;--blizz:#4A5C67;--tblue:#2C6BD0;--tred:#CC3528;--cblue:#123E86;--cred:#8A1E14;--on:#0D1820;--gold:#F2C46B;color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0D1820;--surface:#15242E;--ink:#E3EBEF;--muted:#94A7B2;--line:#557080;--rule:#2A3D49;--land:#31434E;--blue:#5B9BE0;--red:#E2715E;--blizz:#4A5C67;--tblue:#2C6BD0;--tred:#CC3528;--cblue:#123E86;--cred:#8A1E14;--on:#0D1820;--gold:#F2C46B;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0D1820;--surface:#15242E;--ink:#E3EBEF;--muted:#94A7B2;--line:#557080;--rule:#2A3D49;--land:#31434E;--blue:#5B9BE0;--red:#E2715E;--blizz:#4A5C67;--tblue:#2C6BD0;--tred:#CC3528;--cblue:#123E86;--cred:#8A1E14;--on:#0D1820;--gold:#F2C46B;color-scheme:dark}
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.5}

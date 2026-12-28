@@ -274,17 +274,15 @@ document.addEventListener('keydown',e=>{if(phase!=='replay'||/^(INPUT|SELECT|TEX
 function showOdds(){const O=$('odds'),ok=tgtOK();O.hidden=!ok&&!showBonus;O.classList.toggle('ghost',!ok);if(!ok){O.innerHTML='';O.removeAttribute('aria-label');return;}
  const q=odds();O.innerHTML='<b>'+esc(pct(q.p))+'</b><span class="osub">'+(q.left?'<span>~'+q.left+' left</span>':'')+(q.dice===null?'':'<span>true '+esc(pct(q.dice))+'</span>')+'</span>';
  O.setAttribute('aria-label','Blitz '+q.a+' against '+q.d+': '+pct(q.p)+' to win'+(q.left?', about '+q.left+' left if it wins':'')+(q.def?'; if it fails, about '+q.def+' defend':'')+(q.dice===null?'':'. Rolling true dice to the end: '+pct(q.dice)+' to win')+'.');}
-// as in the real game: until the opening placements are revealed, the opponent's territories are grey with a question mark (not when two bots play)
+// until the opening placements are revealed, the opponent's territories show a question mark instead of their troops (not when two bots play)
 const fogged=()=>(phase==='draft'||phase==='place')&&!blueBot();
 function render(){if(NET&&NET.quiet)return;const fog=fogged();kappaDraftEval();if(tgt>=0&&!tgtOK())tgt=-1;const D=frames&&fi>=0&&fi<frames.length?frames[fi]:S;const RP=phase==='replay',tnow=RP?D.tn:turnNo,drafting=phase==='draft'||(RP&&D.ph==='draft');const showHl=frames&&fi>=0&&fi<frames.length?frames[fi].hl:hl;
  KEYS.forEach((k,i)=>{const g=shapes[i],c=circ[i],t=ctext[i];const live=ctx?liveSet.has(i):true;if(capMk[i])capMk[i].style.display='none';if(capPoly[i])capPoly[i].style.display='none';labels[i].style.opacity=live?1:0.45;labels[i].style.display=showNames?'':'none';if(flakes[i])flakes[i].style.display=live?'none':'';const sc=showBonus?colOf(contOf(i)):(MAP==='sw'?'var(--line)':'var(--ink)');g.style.stroke=sc;g.setAttribute('stroke-width',MAP==='sw'?(showBonus?1.8:0.6):(showBonus?6:2.5));
   if(!live){g.style.fill='var(--blizz)';g.style.fillOpacity=1;g.setAttribute('stroke-dasharray','2 2');c.setAttribute('r',0);t.textContent='';return;}
   g.removeAttribute('stroke-dasharray');const o=ctx?D.o[i]:-1;
   if(o<0){g.style.fill='var(--land)';g.style.fillOpacity=1;c.setAttribute('r',0);t.textContent='';return;}
-  if(fog&&o===SEER){g.style.fill='var(--fog)';g.style.fillOpacity=1;c.setAttribute('r',0);t.style.fill='#fff';t.textContent='?';return;}
   const col=o===HUMAN?'var(--cblue)':'var(--cred)';g.style.fill=o===HUMAN?'var(--tblue)':'var(--tred)';g.style.fillOpacity=0.8;
-  if(drafting){c.setAttribute('r',5*(MAP==='sw'?1:2));c.style.fill=col;c.style.stroke='var(--surface)';c.setAttribute('stroke-width',1.5);t.textContent='';return;}
-  const n=D.t[i];c.setAttribute('r',(n>=100?17:n>=10?14.5:12)*(MAP==='sw'?1:2.6));c.style.fill=col;t.style.fill='#fff';t.textContent=n;
+  const n=drafting?1:D.t[i];c.setAttribute('r',(n>=100?17:n>=10?14.5:12)*(MAP==='sw'?1:2.6));c.style.fill=col;t.style.fill='#fff';t.textContent=fog&&o===SEER?'?':n;
   let ring='var(--surface)',rw=1.2;if(i===sel){ring='var(--gold)';rw=3;}else if(phase==='attack'&&i===tgt&&sel>=0){ring='var(--gold)';rw=3;}else if(phase==='attack'&&sel>=0&&o===SEER&&ctx.adj[sel].includes(i)){ring='var(--ink)';rw=2.2;}else if(phase==='fortify'&&!fortified&&sel>=0&&o===HUMAN&&i!==sel&&connected(sel,i)){ring='var(--ink)';rw=2.2;}
   c.style.stroke=ring;c.setAttribute('stroke-width',rw*(MAP==='sw'?1:2.6));
    if(capPoly[i]&&CAPS&&ctx&&CAPOF.includes(i)){const P=capPoly[i],[x,y]=N[KEYS[i]],sc=(n>=100?1.25:n>=10?1.08:0.95)*(MAP==='sw'?1:2.6);P.style.display='';P.style.fill=col;P.style.stroke=ring;P.setAttribute('stroke-width',rw*(MAP==='sw'?1:2.6)/sc);P.setAttribute('transform','translate('+x+','+y+') scale('+sc+')');c.setAttribute('r',0);}});
