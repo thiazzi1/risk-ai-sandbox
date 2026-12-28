@@ -317,7 +317,7 @@ function render(){if(NET&&NET.quiet)return;kappaDraftEval();if(tgt>=0&&!tgtOK())
   if(canTrade&&hands[HUMAN].length>=3)html+='<div class="bar"><button class="btn'+(valid?' primary':'')+'" id="tradeBtn"'+(valid?'':' disabled')+'>'+(valid?'Trade in for '+tradeVal(S.k)+' troops':'Select 3 cards that make a set')+'</button></div>';
   CP.innerHTML=html;CP.querySelectorAll('.card').forEach(b=>b.onclick=()=>{const i=+b.dataset.i;pickCards=pickCards.includes(i)?pickCards.filter(x=>x!==i):pickCards.concat(i).slice(-3);render();});
   const tb=$('tradeBtn');if(tb)tb.onclick=()=>{snap('your card trade');const r=doTrade(HUMAN,pickCards.slice());pool+=r.v;say(HUMAN,'You trade in '+r.cs.map(c=>c.s===3?'Wild':SYM[c.s]).join(', ')+' for '+r.v+' troops'+(r.spot>=0?', with 2 more on '+NAME(r.spot):'')+'.');pickCards=bestSet(HUMAN)||[];cardsOpen=false;render();};}else CP.hidden=true;
- const live=!!ctx&&!['setup','over','replay'].includes(phase);$('inGame').hidden=!live;$('postGame').hidden=phase!=='over'&&!RP;$('pauseBtn').hidden=!live;const A=$('adjust');if(adjust&&['attack','fortify','place','deploy'].includes(phase)){A.hidden=false;const r=$('adjRange');r.min=adjust.min;r.max=adjust.max;const v=adjust.kind==='deploy'?S.t[adjust.to]-baseT[adjust.to]:S.t[adjust.to]-adjust.baseTo;r.value=v;$('adjLabel').textContent=adjust.kind==='deploy'?(phase==='place'?'Troops placed on ':'Troops deployed on ')+NAME(adjust.to)+': '+v+' of '+adjust.max:(adjust.kind==='capture'?'Troops moved into ':'Troops moved to ')+NAME(adjust.to)+': '+v+' of '+adjust.max;}else A.hidden=true;
+ const live=!!ctx&&!['setup','over','replay'].includes(phase);$('inGame').hidden=!live;$('postGame').hidden=phase!=='over'&&!RP;$('pauseBtn').hidden=!live;$('tbar').hidden=!(live&&turnMs&&phase!=='net');const A=$('adjust');if(adjust&&['attack','fortify','place','deploy'].includes(phase)){A.hidden=false;const r=$('adjRange');r.min=adjust.min;r.max=adjust.max;const v=adjust.kind==='deploy'?S.t[adjust.to]-baseT[adjust.to]:S.t[adjust.to]-adjust.baseTo;r.value=v;$('adjLabel').textContent=adjust.kind==='deploy'?(phase==='place'?'Troops placed on ':'Troops deployed on ')+NAME(adjust.to)+': '+v+' of '+adjust.max:(adjust.kind==='capture'?'Troops moved into ':'Troops moved to ')+NAME(adjust.to)+': '+v+' of '+adjust.max;}else A.hidden=true;
  if(ctx&&phase!=='setup'){const act=phase==='draft'?picker:online()&&NET.locked()?SEER:(['place','deploy','attack','fortify'].includes(phase)?HUMAN:phase==='seer'?FRAME_P:RP&&tnow>=0&&fi<REPLAY.length-1?(tnow%2===0?first:1-first):-1);
   // next turn's troops if the board stays as it is: territories, bonuses and capitals, plus the second mover's 3 extra before its first turn (cards not counted)
   const nextInc=p=>income(D,p,ctx)+((RP?tnow<=0:turnNo===0)&&p!==first?3:0);const cards=p=>RP?D.h[p]:hands[p].length;
@@ -606,7 +606,11 @@ async function openDiary(){togglePanel('menu','menuBtn',false);togglePanel('diar
 $('diaryBtn').onclick=openDiary;$('diaryClose').onclick=()=>togglePanel('diaryPanel',null,false);
 
 
+// An old copy of the page kept by the browser: fetch the current one, and if it has a newer version, load that (once per version, before a game starts)
+async function selfUpdate(){try{const r=await fetch('./',{cache:'reload'});if(!r.ok)return;const v=(/ui\.js(\?v=\w+)/.exec(await r.text())||[])[1];
+ if(!v||v===PAGE_V||phase!=='setup'||sessionStorage.getItem('pageUpdate')===v)return;sessionStorage.setItem('pageUpdate',v);location.reload();}catch(e){}}
 async function init(){
+ selfUpdate();
  const [mRes,bRes]=await Promise.all([fetch('maps.json',{cache:'no-cache'}),fetch('bots.json',{cache:'no-cache'})]);// no-cache: always the current lists, even just after an update
  if(!mRes.ok)throw new Error('maps.json: HTTP '+mRes.status);
  if(!bRes.ok)throw new Error('bots.json: HTTP '+bRes.status);
